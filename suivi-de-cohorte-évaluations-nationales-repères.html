@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Pilotage local des évaluations nationales et du suivi pluriannuel des cohortes d'élèves." />
+<meta name="theme-color" content="#111c2e" />
 <title>Suivi de cohorte — Évaluations nationales Repères</title>
 <style>
   :root {
@@ -270,9 +272,207 @@
   }
   a.lien-nom { color: #0f766e; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
   a.lien-nom:hover { text-decoration: underline solid; color: #115e59; }
+  :root {
+    --encre: #172033;
+    --encre-2: #5b6b7f;
+    --accent: #0f766e;
+    --accent-clair: #ecfdf5;
+    --fond: #f3f6fa;
+    --carte: #ffffff;
+    --bord: #dfe6ee;
+    --ombre: 0 1px 2px rgba(15, 23, 42, .04), 0 10px 28px rgba(15, 23, 42, .05);
+    --nav-width: 248px;
+  }
+  html { color-scheme: light; scroll-behavior: smooth; }
+  body {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+    font-size: 14px; color: var(--encre); background: var(--fond);
+  }
+  button, input, select, textarea { font: inherit; }
+  button, a, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
+  textarea:focus-visible, summary:focus-visible {
+    outline: 3px solid rgba(13, 148, 136, .28); outline-offset: 2px;
+  }
+  .skip-link {
+    position: fixed; top: 10px; left: 10px; z-index: 100; padding: 10px 14px;
+    color: #fff; background: #0f766e; border-radius: 8px; transform: translateY(-160%);
+  }
+  .skip-link:focus { transform: translateY(0); }
+  header {
+    position: sticky; top: 0; z-index: 40; height: 76px; min-height: 76px; padding: 10px 30px;
+    background: rgba(255, 255, 255, .97); border-bottom: 1px solid var(--bord);
+    backdrop-filter: blur(12px); flex-wrap: nowrap;
+  }
+  .mascotte {
+    width: 48px; height: 48px; flex: none; display: grid; place-items: center;
+    background: #ecfdf5; border: 1px solid #ccfbf1; border-radius: 14px;
+  }
+  .mascotte svg { width: 37px; height: 37px; filter: none; animation: none; }
+  header h1 { font-size: 18px; letter-spacing: -.02em; }
+  header p { font-size: 12px; color: var(--encre-2); }
+  .rang {
+    min-width: 250px; max-width: 340px; margin-left: auto; padding: 6px 10px;
+    background: #f8fafc; border: 1px solid var(--bord); border-radius: 11px;
+  }
+  .rang .quick { display: none; }
+  .rang-titre { font-size: 12px; }
+  .rang-suite { display: none; }
+  .barre { height: 6px; background: #e7edf3; }
+  .barre-pct { background: #0f766e; }
+  #btn-reunion { flex: none; min-height: 38px; margin-left: 12px; padding: 8px 12px; }
+  .app-layout { display: grid; grid-template-columns: var(--nav-width) minmax(0, 1fr); align-items: start; }
+  nav {
+    position: sticky; top: 76px; z-index: 30; height: calc(100vh - 76px);
+    display: flex; flex-direction: column; gap: 5px; padding: 26px 16px;
+    overflow-y: auto; background: #111c2e; border: 0; backdrop-filter: none;
+  }
+  nav::before {
+    content: "PILOTAGE DE L'ÉCOLE"; padding: 0 12px 15px; color: #8291a8;
+    font-size: 10px; font-weight: 700; letter-spacing: .14em;
+  }
+  .onglet {
+    position: relative; width: 100%; padding: 11px 13px; border-radius: 8px;
+    color: #aebdd0; background: transparent; text-align: left; font-size: 13px; font-weight: 600;
+  }
+  .onglet:hover { color: #fff; background: #1b2a40; }
+  .onglet.actif { color: #fff; background: #164e63; box-shadow: none; }
+  .onglet.actif::before {
+    content: ""; position: absolute; left: -16px; top: 8px; bottom: 8px;
+    width: 3px; background: #2dd4bf; border-radius: 0 3px 3px 0;
+  }
+  main { width: 100%; max-width: 1440px; min-width: 0; margin: 0 auto; padding: 30px 32px 64px; }
+  section.pan.actif { animation: apparaitre .18s ease; }
+  .carte {
+    padding: 22px 24px; margin-bottom: 18px; background: var(--carte);
+    border: 1px solid var(--bord); border-radius: 14px; box-shadow: var(--ombre);
+  }
+  .carte h2 { margin-bottom: 8px; font-size: 17px; letter-spacing: -.01em; }
+  .carte h2::before { width: 3px; height: 18px; background: #0f766e; }
+  .carte > p.sous { max-width: 95ch; margin-bottom: 18px; font-size: 13px; line-height: 1.65; color: var(--encre-2); }
+  .ligne { gap: 10px; }
+  input[type=text], input:not([type]), select {
+    min-height: 40px; padding: 9px 11px; color: var(--encre); background: #fff;
+    border: 1px solid #cbd5e1; border-radius: 8px;
+  }
+  input[type=file] { max-width: 100%; color: var(--encre-2); font-size: 12px; }
+  textarea { line-height: 1.55; border-color: #cbd5e1; border-radius: 8px; }
+  input[type=text]:focus, input:not([type]):focus, select:focus, textarea:focus {
+    border-color: #0f766e; box-shadow: 0 0 0 3px rgba(15, 118, 110, .12);
+  }
+  button.action {
+    min-height: 40px; padding: 9px 15px; border-radius: 8px; background: #0f766e;
+    box-shadow: none; font-size: 13px;
+  }
+  button.action:hover { background: #115e59; box-shadow: none; filter: none; }
+  button.action.teal { background: #0f766e; box-shadow: none; }
+  button.action.teal:hover { background: #115e59; box-shadow: none; }
+  button.action.violet { background: #334155; box-shadow: none; }
+  button.action.violet:hover { background: #1e293b; filter: none; }
+  button.action.gris { background: #64748b; }
+  button.action.gris:hover { background: #475569; }
+  button.mini, .chip {
+    min-height: 32px; padding: 6px 10px; border-radius: 7px; font-size: 12px;
+  }
+  button.mini:hover, .chip:hover { border-color: #99f6e4; background: #ecfdf5; color: #0f766e; }
+  .cartes-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .stat {
+    position: relative; min-width: 0; padding: 18px; text-align: left; background: #fff;
+    border: 1px solid var(--bord); border-top: 1px solid var(--bord);
+    border-radius: 12px; box-shadow: none;
+  }
+  .cartes-stats .stat:nth-child(n) { border-top-color: var(--bord); }
+  .stat::before {
+    content: ""; position: absolute; top: -1px; left: 18px; right: 18px;
+    height: 3px; background: #0f766e; border-radius: 0 0 3px 3px;
+  }
+  .cartes-stats .stat:nth-child(2)::before { background: #2563eb; }
+  .cartes-stats .stat:nth-child(3)::before { background: #d97706; }
+  .cartes-stats .stat:nth-child(4)::before { background: #7c3aed; }
+  .cartes-stats .stat:nth-child(n+5)::before { background: #94a3b8; }
+  .stat .val { font-size: 30px; line-height: 1.2; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .stat .etq { margin-top: 5px; font-size: 12px; }
+  .stat .ico { top: 14px; right: 14px; opacity: .6; }
+  .badge { padding: 3px 9px; border-radius: 999px; font-weight: 600; }
+  .b-vert { color: #166534; background: #dcfce7; }
+  .b-orange { color: #92400e; background: #fef3c7; }
+  .b-rouge { color: #991b1b; background: #fee2e2; }
+  .b-gris { color: #475569; background: #f1f5f9; }
+  .grille { gap: 14px; }
+  .eleve { padding: 16px; border-radius: 12px; box-shadow: none; }
+  .eleve:hover { transform: translateY(-1px); border-color: #99f6e4; box-shadow: 0 8px 24px rgba(15, 118, 110, .09); }
+  .avatar { box-shadow: none; }
+  table { font-size: 13px; }
+  th { padding: 10px 12px; color: #64748b; background: #f8fafc; font-size: 10.5px; letter-spacing: .06em; }
+  td { padding: 10px 12px; }
+  tr:hover td { background: #f8fafc; }
+  .graphique { max-height: 360px; }
+  .depot {
+    padding: 30px 22px; background: #f8fafc; border: 1.5px dashed #94a3b8; border-radius: 12px;
+  }
+  .depot:hover, .depot.survol { background: #f0fdfa; border-color: #0f766e; }
+  .carte-import { padding: 18px; border-radius: 12px; box-shadow: none; }
+  .case-import { border-radius: 7px; }
+  .case-import.pleine { color: #0f766e; background: #ecfdf5; border-color: #99f6e4; }
+  .alerte { background: #fffbeb; border: 1px solid #fde68a; border-left: 3px solid #d97706; border-radius: 8px; }
+  .conseil { background: #f0fdfa; border-color: #ccfbf1; border-radius: 10px; }
+  .mission { border-radius: 9px; }
+  .mission.fait { background: #f0fdf4; }
+  .modal { padding: 20px; background: rgba(15, 23, 42, .58); backdrop-filter: blur(3px); }
+  .modal-boite {
+    max-width: 600px; margin: 5vh auto; padding: 24px; border-radius: 16px;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, .28);
+  }
+  .toast { background: #111c2e; border-radius: 10px; box-shadow: 0 12px 36px rgba(15, 23, 42, .24); }
+  #btn-reunion.actif-reunion { color: #fff; background: #92400e; border-color: #92400e; }
+  a, a.lien-nom { color: #0f766e; }
+  @media (max-width: 1100px) {
+    :root { --nav-width: 218px; }
+    main { padding: 24px 20px 48px; }
+    .rang { display: none; }
+    #btn-reunion { margin-left: auto; }
+    .cartes-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 760px) {
+    header { position: relative; height: auto; min-height: 76px; padding: 12px 16px; flex-wrap: wrap; }
+    header p { font-size: 11px; }
+    .app-layout { display: block; }
+    nav {
+      top: 0; height: auto; max-height: none; flex-direction: row; gap: 5px;
+      padding: 8px 10px; overflow-x: auto; overflow-y: hidden;
+    }
+    nav::before { display: none; }
+    .onglet { width: auto; flex: none; padding: 9px 12px; }
+    .onglet.actif::before { display: none; }
+    main { padding: 18px 14px 44px; }
+    .carte { padding: 18px 16px; }
+    .cartes-stats { gap: 10px; }
+    .stat { padding: 14px; }
+    .stat .val { font-size: 25px; }
+    .modal { padding: 10px; }
+    .modal-boite { max-height: calc(100vh - 20px); margin: 10px auto; padding: 18px; }
+  }
+  @media (max-width: 420px) {
+    .cartes-stats { grid-template-columns: 1fr; }
+    .mascotte { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      scroll-behavior: auto !important; animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important; transition-duration: .01ms !important;
+    }
+    .confetti { display: none; }
+  }
+  @media print {
+    .app-layout { display: block; }
+    nav, header { display: none !important; }
+    main { padding: 0; }
+    .carte { padding: 0; border: 0; box-shadow: none; }
+  }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#contenu">Aller au contenu</a>
 <header>
   <div class="mascotte" aria-hidden="true">
     <svg width="44" height="44" viewBox="0 0 64 64" role="img" aria-label="Papang, la mascotte papangue">
@@ -301,17 +501,18 @@
   <div class="rang" id="rang-papang"></div>
   <button class="mini" id="btn-reunion" onclick="basculerReunion()" title="Masquer les noms pour projeter l'écran en réunion">Mode réunion</button>
 </header>
-<nav>
-  <button class="onglet actif" data-cible="importer" onclick="basculeOnglet(this)">Importer</button>
-  <button class="onglet" data-cible="cohorte" onclick="basculeOnglet(this)">Ma cohorte</button>
-  <button class="onglet" data-cible="bord" onclick="basculeOnglet(this)">Tableau de bord</button>
-  <button class="onglet" data-cible="suivi" onclick="basculeOnglet(this)">Suivi pluriannuel</button>
-  <button class="onglet" data-cible="items" onclick="basculeOnglet(this)">Items par items</button>
-  <button class="onglet" data-cible="projet" onclick="basculeOnglet(this)">Projet d'école</button>
-  <button class="onglet" data-cible="eval" onclick="basculeOnglet(this)">🏛️ Évaluation d'école</button>
-  <button class="onglet" data-cible="donnees" onclick="basculeOnglet(this)">Données &amp; échanges</button>
+<div class="app-layout">
+<nav aria-label="Navigation principale">
+  <button type="button" class="onglet actif" data-cible="importer" aria-current="page" onclick="basculeOnglet(this)">Importer</button>
+  <button type="button" class="onglet" data-cible="cohorte" onclick="basculeOnglet(this)">Ma cohorte</button>
+  <button type="button" class="onglet" data-cible="bord" onclick="basculeOnglet(this)">Tableau de bord</button>
+  <button type="button" class="onglet" data-cible="suivi" onclick="basculeOnglet(this)">Suivi pluriannuel</button>
+  <button type="button" class="onglet" data-cible="items" onclick="basculeOnglet(this)">Items par items</button>
+  <button type="button" class="onglet" data-cible="projet" onclick="basculeOnglet(this)">Projet d'école</button>
+  <button type="button" class="onglet" data-cible="eval" onclick="basculeOnglet(this)">Évaluation d'école</button>
+  <button type="button" class="onglet" data-cible="donnees" onclick="basculeOnglet(this)">Données &amp; échanges</button>
 </nav>
-<main>
+<main id="contenu" tabindex="-1">
   <section class="pan actif" id="pan-importer">
     <div class="carte">
       <h2>Importer les résultats</h2>
@@ -551,7 +752,7 @@
       <p class="sous">Deux libellés pour une même classe (par ex. « CM1 Pétrel » et « CM1 Pétrel Rivière ») ? Sélectionnez le libellé à corriger et donnez-lui le nom exact de l'autre : les fiches des élèves concernés sont regroupées dans une seule classe.</p>
       <div class="ligne">
         <select id="classes-liste"></select>
-        <input id="classe-nom" placeholder="Nouveau nom de la classe…" />
+        <input type="text" id="classe-nom" aria-label="Nouveau nom de la classe" placeholder="Nouveau nom de la classe…" />
         <button class="action violet" onclick="renommerClasse()">Renommer / fusionner</button>
       </div>
       <p style="font-size:12px;opacity:.6">Si un même élève figure dans les deux libellés, sa fiche est fusionnée automatiquement (résultats et observations conservés).</p>
@@ -568,11 +769,12 @@
     </div>
   </section>
 </main>
+</div>
 
-<div class="modal" id="modal-suivi" onclick="if(event.target===this)fermerSuivi()"></div>
+<div class="modal" id="modal-suivi" role="dialog" aria-modal="true" aria-label="Accompagnement de l'élève" onclick="if(event.target===this)fermerSuivi()"></div>
 <div id="impression"></div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 
 <!-- pdf.js (moteur du lecteur PDF de Firefox, v3.11.174) : trop volumineux
@@ -1125,7 +1327,7 @@ async function analyserFichiersScores(fichier) {
       if (imF.erreur) continue;
       const oF = { annee: imF.anneeDefaut, niveau: imF.niveauDefaut, matiere: imF.matiereDefaut };
       let nb = 0;
-      imF.donnees.slice(0, 60).forEach(l => {
+      imF.donnees.forEach(l => {
         (imF.transformer(l, oF) || []).forEach(r => {
           if (r && r.annee && r.niveau && r.matiere &&
               r.score !== null && !isNaN(r.score) && r.score >= 0 && r.score <= 100.01) nb++;
@@ -1682,8 +1884,12 @@ function importerTout() {
 // faisait que ralentir toute l'application.
 let panActif = "";
 function basculeOnglet(b) {
-  document.querySelectorAll("nav .onglet").forEach(o => o.classList.remove("actif"));
+  document.querySelectorAll("nav .onglet").forEach(o => {
+    o.classList.remove("actif");
+    o.removeAttribute("aria-current");
+  });
   b.classList.add("actif");
+  b.setAttribute("aria-current", "page");
   document.querySelectorAll("section.pan").forEach(s => s.classList.remove("actif"));
   document.getElementById("pan-" + b.dataset.cible).classList.add("actif");
   panActif = b.dataset.cible;
@@ -1694,7 +1900,7 @@ function basculeOnglet(b) {
 function rendPanActif(cible) {
   if (cible === "bord") { renderBord(); majRang(); renderMissions(); }
   if (cible === "suivi") { renderSuivi(); renderCompetences(); }
-  if (cible === "cohorte") { renderCohorte(); renderGroupes(); }
+  if (cible === "cohorte") { renderCohorte(); renderGroupes(); renderTrajectoireCohorte(); }
   if (cible === "importer") { renderGrilleImport(); renderHistorique(); }
   if (cible === "items") renderItems();
   if (cible === "projet") renderProjet();
@@ -1955,7 +2161,9 @@ function supprimerImport(idImp) {
     (n.imps && Object.prototype.hasOwnProperty.call(n.imps, id)) ||
     (!n.imps && ent.annee && n.annee === ent.annee && n.evaluation === ent.niveau &&
       n.matiere === ent.matiere);
-  const visees = etat.notes.filter(toucheNote).length;
+  const notesTouchees = etat.notes.filter(toucheNote);
+  const idsConcernes = new Set(notesTouchees.map(n => n.idEleve));
+  const visees = notesTouchees.length;
   if (!confirm("Supprimer l'import « " + ent.nom + " » ?\n" +
     visees + " résultat(s) seront retirés, ainsi que les fiches élèves devenues vides. " +
     "Les autres imports ne sont pas touchés.")) return;
@@ -1973,8 +2181,11 @@ function supprimerImport(idImp) {
     // note non marquée : elle ne peut venir que de cet import → supprimée
   });
   etat.notes = restantes;
-  // les fiches élèves privées de tous leurs résultats disparaissent avec lui
-  etat.eleves = etat.eleves.filter(e => etat.notes.some(n => n.idEleve === e.id));
+  etat.eleves = etat.eleves.filter(e => {
+    const conservee = etat.notes.some(n => n.idEleve === e.id) ||
+      (Array.isArray(e.suivi) && e.suivi.length > 0) || e.dispositif;
+    return !idsConcernes.has(e.id) || conservee;
+  });
   etat.historique = (etat.historique || []).filter(x => parseInt(x.id, 10) !== id);
   sauverEtat(); renderTout();
   toast("🗑️ Import « " + ent.nom + " » supprimé — " + visees + " résultat(s) retiré(s)");
@@ -2337,8 +2548,8 @@ function ficheRecente(g, idx) {
 // Fusion physique : deux fiches au même nom + prénom ne font qu'UN. On garde la
 // fiche de la dernière classe (celle des résultats les plus récents) — c'est elle
 // qui donne le nom affiché et la classe — et on rattache toutes les notes des
-// autres fiches. Une évaluation présente sur les deux fiches est moyennée, comme
-// deux lignes d'un même import. Les résultats de toutes les années se retrouvent
+// autres fiches. Une évaluation présente sur les deux fiches conserve ses imports
+// d'origine et affiche le plus récent. Les résultats de toutes les années se retrouvent
 // ainsi sur une seule ligne du suivi pluriannuel.
 function fusionnerFichesEleves() {
   let nbFusionnees = 0;
@@ -2356,12 +2567,18 @@ function fusionnerFichesEleves() {
         const ex = etat.notes.find(x => x.idEleve === garde.id && x.annee === n.annee &&
           x.evaluation === n.evaluation && x.matiere === n.matiere);
         if (ex) {
-          ex.score = (ex.score + n.score) / 2;
+          if (n.imps || ex.imps) {
+            const importsFusionnes = {};
+            if (!n.imps) importsFusionnes[0] = n.score;
+            if (!ex.imps) importsFusionnes[0] = ex.score;
+            ex.imps = Object.assign(importsFusionnes, n.imps || {}, ex.imps || {});
+            const clees = Object.keys(ex.imps).map(Number).filter(Number.isFinite);
+            ex.score = ex.imps[Math.max(...clees)];
+          } else {
+            ex.score = (ex.score + n.score) / 2;
+          }
           if (!ex.detail && n.detail) ex.detail = n.detail;
           if (!ex.groupe && n.groupe) { ex.groupe = n.groupe; ex.groupeDetail = n.groupeDetail; }
-          // la note fusionnée garde la mémoire des DEUX imports d'origine :
-          // supprimer l'un des deux laisse les résultats de l'autre
-          if (n.imps) ex.imps = Object.assign({}, n.imps, ex.imps || {});
           etat.notes = etat.notes.filter(x => x !== n);
         } else {
           n.idEleve = garde.id;
@@ -4864,20 +5081,26 @@ function renderEvalEcole() {
 }
 
 // ---------- Données & échanges ----------
-function telecharger(nomFichier, contenu) {
-  const blob = new Blob(["\uFEFF" + contenu], { type: "text/csv;charset=utf-8" });
+function telecharger(nomFichier, contenu, typeMime = /\.json$/i.test(nomFichier) ? "application/json;charset=utf-8" : "text/csv;charset=utf-8") {
+  const bom = typeMime.startsWith("text/csv") ? "\uFEFF" : "";
+  const blob = new Blob([bom + contenu], { type: typeMime });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = nomFichier;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+function celluleCsv(v) {
+  let s = String(v ?? "");
+  if (/^\s*[=+\-@]/.test(s)) s = "'" + s;
+  return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
 function exporterNotes() {
   if (!etat.notes.length) { toast("Aucun résultat à exporter"); return; }
   const lignes = etat.notes.map(n => {
     const e = etat.eleves.find(x => x.id === n.idEleve);
     return [e ? e.nom : "?", e ? e.classe : "?", n.annee, n.evaluation, n.matiere,
-      fmt(n.score).replace(",", ".")].join(";");
+      fmt(n.score).replace(",", ".")].map(celluleCsv).join(";");
   });
   telecharger("notes-cohorte.csv", "nom;classe;annee;evaluation;matiere;score\n" + lignes.join("\n"));
   toast("Export prêt pour importer-notes ✅");
@@ -5176,7 +5399,7 @@ function renderChaleurCompetences(f) {
 // nationaux » (education.gouv.fr/DEPP) — France entière et La Réunion, dernière
 // année consolidée disponible pour chaque compétence (2023 à 2026). Les clés
 // reprennent les libellés des feuilles Scores_ des restitutions DEPP.
-const NATIONAUX_REF = {"cp":{"maths":{"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":89.6,"re":85.6,"an":"2025"},"comparer des nombres":{"c":"Comparer des nombres","fr":80.6,"re":68.3,"an":"2025"},"denombrer des collections":{"c":"Dénombrer des collections","fr":85.1,"re":81.3,"an":"2025"},"resoudre des problemes":{"c":"Résoudre des problèmes","fr":69.3,"re":54.2,"an":"2025"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":77.9,"re":71.5,"an":"2025"},"lire des nombres entiers":{"c":"Lire des nombres entiers","fr":92.2,"re":89.3,"an":"2025"}},"francais":{"manipuler des syllabes":{"c":"Manipuler des syllabes","fr":81.2,"re":73.5,"an":"2025"},"comprendre des mots entendus":{"c":"Comprendre des mots entendus","fr":71.9,"re":58.1,"an":"2025"},"manipuler des phonemes":{"c":"Manipuler des phonèmes","fr":83.0,"re":77.4,"an":"2025"},"comprendre des phrases entendues":{"c":"Comprendre des phrases entendues","fr":83.9,"re":78.2,"an":"2025"},"reconnaitre les differentes ecritures dune lettre":{"c":"Reconnaître les différentes écritures d’une lettre","fr":68.7,"re":65.5,"an":"2025"},"connaitre le nom des lettres":{"c":"Connaître le nom des lettres","fr":83.7,"re":80.2,"an":"2025"},"connaitre le son des lettres":{"c":"Connaître le son des lettres","fr":83.7,"re":80.2,"an":"2025"},"comprendre un texte entendu":{"c":"Comprendre un texte entendu","fr":85.3,"re":77.7,"an":"2025"}}},"mi_cp":{"francais":{"comprendre des phrases entendues":{"c":"Comprendre des phrases entendues","fr":84.0,"re":75.3,"an":"2026"},"lire a voix haute des mots":{"c":"Lire à voix haute des mots","fr":75.1,"re":66.4,"an":"2026"},"manipuler des phonemes":{"c":"Manipuler des phonèmes","fr":85.3,"re":77.6,"an":"2026"},"connaitre le nom des lettres et le son quelles produisent":{"c":"Connaître le nom des lettres et le son qu’elles produisent","fr":88.2,"re":83.2,"an":"2026"},"ecrire des mots dictes":{"c":"Écrire des mots dictés","fr":78.0,"re":70.9,"an":"2026"},"comprendre des phrases lues":{"c":"Comprendre des phrases lues","fr":61.4,"re":49.6,"an":"2026"},"lire a voix haute un texte":{"c":"Lire à voix haute un texte","fr":74.7,"re":66.0,"an":"2026"},"ecrire des syllabes dictees":{"c":"Écrire des syllabes dictées","fr":82.4,"re":73.4,"an":"2026"}},"maths":{"comparer des nombres":{"c":"Comparer des nombres","fr":81.5,"re":71.0,"an":"2026"},"ajouter : score detaille":{"c":"Ajouter : score détaillé","fr":69.9,"re":58.5,"an":"2026"},"resoudre des problemes":{"c":"Résoudre des problèmes","fr":60.5,"re":45.4,"an":"2026"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":85.9,"re":79.7,"an":"2026"},"soustraire : score detaille":{"c":"Soustraire : score détaillé","fr":71.3,"re":58.7,"an":"2026"},"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":82.0,"re":75.9,"an":"2026"}}},"ce1":{"maths":{"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":76.6,"re":68.3,"an":"2025"},"lire des nombres entiers":{"c":"Lire des nombres entiers","fr":78.4,"re":70.8,"an":"2025"},"resoudre des problemes":{"c":"Résoudre des problèmes","fr":48.0,"re":30.3,"an":"2025"},"memoriser des procedures (ajouter : score detaille)":{"c":"Mémoriser des procédures (Ajouter : score détaillé)","fr":62.3,"re":47.0,"an":"2025"},"memoriser des faits numeriques":{"c":"Mémoriser des faits numériques","fr":76.5,"re":67.9,"an":"2025"},"memoriser des procedures (soustraire : score detaille)":{"c":"Mémoriser des procédures (Soustraire : score détaillé)","fr":63.2,"re":52.4,"an":"2025"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":64.0,"re":57.2,"an":"2025"}},"francais":{"comprendre un texte lu":{"c":"Comprendre un texte lu","fr":83.2,"re":71.8,"an":"2025"},"lire a voix haute un texte":{"c":"Lire à voix haute un texte","fr":67.5,"re":58.4,"an":"2025"},"comprendre des phrases entendues":{"c":"Comprendre des phrases entendues","fr":82.3,"re":73.5,"an":"2025"},"ecrire des mots dictes":{"c":"Écrire des mots dictés","fr":72.4,"re":68.2,"an":"2025"},"lire a voix haute des mots":{"c":"Lire à voix haute des mots","fr":71.5,"re":62.7,"an":"2025"},"comprendre des mots entendus":{"c":"Comprendre des mots entendus","fr":77.0,"re":63.4,"an":"2025"},"comprendre des phrases lues":{"c":"Comprendre des phrases lues","fr":82.4,"re":73.1,"an":"2025"},"ecrire des syllabes dictees":{"c":"Écrire des syllabes dictées","fr":86.2,"re":78.6,"an":"2025"}}},"ce2":{"francais":{"differencier les principales classes de mots":{"c":"Différencier les principales classes de mots","fr":61.8,"re":52.7,"an":"2025"},"comprendre un texte et des phrases entendus":{"c":"Comprendre un texte et des phrases entendus","fr":81.3,"re":71.2,"an":"2025"},"ecrire des mots":{"c":"Écrire des mots","fr":66.1,"re":59.2,"an":"2025"},"lire a voix haute un texte":{"c":"Lire à voix haute un texte","fr":67.9,"re":60.7,"an":"2025"},"utiliser des marques d'accord pour les noms et adjectifs":{"c":"Utiliser des marques d'accord pour les noms et adjectifs","fr":60.4,"re":49.1,"an":"2025"},"reconnaitre les principaux constituants de la phrase":{"c":"Reconnaître les principaux constituants de la phrase","fr":55.2,"re":42.3,"an":"2025"},"comprendre un texte lu seul(e)":{"c":"Comprendre un texte lu seul(e)","fr":62.7,"re":53.4,"an":"2025"},"memoriser des temps de conjugaison":{"c":"Mémoriser des temps de conjugaison","fr":65.2,"re":50.7,"an":"2025"},"comprendre des phrases lues seul(e)":{"c":"Comprendre des phrases lues seul(e)","fr":81.4,"re":71.9,"an":"2025"}},"maths":{"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":83.5,"re":79.1,"an":"2025"},"reconnaitre un nombre a partir de sa decomposition additive":{"c":"Reconnaître un nombre à partir de sa décomposition additive","fr":68.5,"re":59.1,"an":"2025"},"memoriser des faits numeriques":{"c":"Mémoriser des faits numériques","fr":53.5,"re":44.7,"an":"2025"},"memoriser des procedures":{"c":"Mémoriser des procédures","fr":56.2,"re":42.8,"an":"2025"},"ordonner des nombres":{"c":"Ordonner des nombres","fr":69.2,"re":59.9,"an":"2025"},"resoudre des problemes":{"c":"Résoudre des problèmes","fr":47.7,"re":30.6,"an":"2025"},"lire des nombres entiers":{"c":"Lire des nombres entiers","fr":88.5,"re":83.4,"an":"2025"},"poser et calculer":{"c":"Poser et calculer","fr":48.3,"re":37.8,"an":"2025"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":64.6,"re":53.8,"an":"2025"}}},"cm1":{"francais":{"reconnaitre les principaux constituants de la phrase":{"c":"Reconnaître les principaux constituants de la phrase","fr":57.0,"re":42.7,"an":"2025"},"savoir trouver des mots de la meme famille":{"c":"Savoir trouver des mots de la même famille","fr":73.6,"re":56.9,"an":"2025"},"savoir trouver des synonymes":{"c":"Savoir trouver des synonymes","fr":61.0,"re":49.6,"an":"2025"},"memoriser des temps de conjugaison":{"c":"Mémoriser des temps de conjugaison","fr":50.3,"re":36.1,"an":"2025"},"comprendre un texte lu seul(e)":{"c":"Comprendre un texte lu seul(e)","fr":67.3,"re":58.4,"an":"2025"},"differencier les principales classes de mots":{"c":"Différencier les principales classes de mots","fr":62.8,"re":50.1,"an":"2025"},"utiliser des marques d'accord pour les noms et adjectifs":{"c":"Utiliser des marques d'accord pour les noms et adjectifs","fr":61.7,"re":47.3,"an":"2025"},"lire a voix haute un texte":{"c":"Lire à voix haute un texte","fr":57.7,"re":46.1,"an":"2025"},"ecrire des mots":{"c":"Écrire des mots","fr":60.7,"re":52.9,"an":"2025"},"identifier la relation sujet - verbe":{"c":"Identifier la relation sujet - verbe","fr":55.2,"re":46.0,"an":"2025"},"comprendre des textes entendus":{"c":"Comprendre des textes entendus","fr":78.4,"re":69.5,"an":"2025"}},"maths":{"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":84.9,"re":78.8,"an":"2025"},"memoriser des faits numeriques":{"c":"Mémoriser des faits numériques","fr":34.3,"re":25.4,"an":"2025"},"resoudre des problemes":{"c":"Résoudre des problèmes","fr":61.1,"re":38.7,"an":"2025"},"memoriser des procedures":{"c":"Mémoriser des procédures","fr":45.6,"re":32.0,"an":"2025"},"reconnaitre un nombre a partir de sa decomposition additive":{"c":"Reconnaître un nombre à partir de sa décomposition additive","fr":63.8,"re":51.8,"an":"2025"},"poser et calculer":{"c":"Poser et calculer","fr":52.1,"re":41.8,"an":"2025"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":75.8,"re":66.0,"an":"2025"}}},"cm2":{"francais":{"comprendre des textes entendus":{"c":"Comprendre des textes entendus","fr":75.4,"re":67.2,"an":"2025"},"maitriser l'accord du verbe conjugue":{"c":"Maîtriser l'accord du verbe conjugué","fr":47.8,"re":37.9,"an":"2025"},"ecrire des mots":{"c":"Écrire des mots","fr":65.0,"re":57.2,"an":"2025"},"reconnaitre les principaux constituants de la phrase":{"c":"Reconnaître les principaux constituants de la phrase","fr":54.5,"re":41.6,"an":"2025"},"differencier les principales classes de mots":{"c":"Différencier les principales classes de mots","fr":61.6,"re":48.9,"an":"2025"},"savoir trouver des synonymes et des mots de la meme famille":{"c":"Savoir trouver des synonymes et des mots de la même famille","fr":73.9,"re":61.0,"an":"2025"},"lire a voix haute un texte":{"c":"Lire à voix haute un texte","fr":53.2,"re":42.9,"an":"2025"},"comprendre un texte lu seul(e)":{"c":"Comprendre un texte lu seul(e)","fr":56.1,"re":43.3,"an":"2025"},"utiliser des marques d'accord pour les noms et adjectifs":{"c":"Utiliser des marques d'accord pour les noms et adjectifs","fr":60.5,"re":45.5,"an":"2025"}},"maths":{"resoudre des problemes":{"c":"Résoudre des problèmes","fr":50.6,"re":29.5,"an":"2025"},"utiliser differentes representations des nombres":{"c":"Utiliser différentes représentations des nombres","fr":61.2,"re":41.2,"an":"2025"},"memoriser des faits numeriques":{"c":"Mémoriser des faits numériques","fr":38.7,"re":30.2,"an":"2025"},"memoriser des procedures":{"c":"Mémoriser des procédures","fr":43.5,"re":27.4,"an":"2025"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":58.0,"re":40.9,"an":"2025"},"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":80.8,"re":74.1,"an":"2025"},"poser et effectuer des operations":{"c":"Poser et effectuer des opérations","fr":45.9,"re":34.8,"an":"2025"}}}};
+const NATIONAUX_REF = {"cp":{"maths":{"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":89.6,"re":85.6,"an":"2025"},"comparer des nombres":{"c":"Comparer des nombres","fr":80.6,"re":68.3,"an":"2025"},"denombrer des collections":{"c":"Dénombrer des collections","fr":85.1,"re":81.3,"an":"2025"},"resoudre des problemes":{"c":"Résoudre des problèmes","fr":69.3,"re":54.2,"an":"2025"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":77.9,"re":71.5,"an":"2025"},"lire des nombres entiers":{"c":"Lire des nombres entiers","fr":92.2,"re":89.3,"an":"2025"}},"francais":{"manipuler des syllabes":{"c":"Manipuler des syllabes","fr":81.2,"re":73.5,"an":"2025"},"comprendre des mots entendus":{"c":"Comprendre des mots entendus","fr":71.9,"re":58.1,"an":"2025"},"manipuler des phonemes":{"c":"Manipuler des phonèmes","fr":83.0,"re":77.4,"an":"2025"},"comprendre des phrases entendues":{"c":"Comprendre des phrases entendues","fr":83.9,"re":78.2,"an":"2025"},"reconnaitre les differentes ecritures dune lettre":{"c":"Reconnaître les différentes écritures d’une lettre","fr":68.7,"re":65.5,"an":"2025"},"connaitre le nom des lettres":{"c":"Connaître le nom des lettres","fr":83.7,"re":80.2,"an":"2025"},"connaitre le son des lettres":{"c":"Connaître le son des lettres","fr":83.7,"re":80.2,"an":"2025"},"comprendre un texte entendu":{"c":"Comprendre un texte entendu","fr":85.3,"re":77.7,"an":"2025"}}},"mi-cp":{"francais":{"comprendre des phrases entendues":{"c":"Comprendre des phrases entendues","fr":84.0,"re":75.3,"an":"2026"},"lire a voix haute des mots":{"c":"Lire à voix haute des mots","fr":75.1,"re":66.4,"an":"2026"},"manipuler des phonemes":{"c":"Manipuler des phonèmes","fr":85.3,"re":77.6,"an":"2026"},"connaitre le nom des lettres et le son quelles produisent":{"c":"Connaître le nom des lettres et le son qu’elles produisent","fr":88.2,"re":83.2,"an":"2026"},"ecrire des mots dictes":{"c":"Écrire des mots dictés","fr":78.0,"re":70.9,"an":"2026"},"comprendre des phrases lues":{"c":"Comprendre des phrases lues","fr":61.4,"re":49.6,"an":"2026"},"lire a voix haute un texte":{"c":"Lire à voix haute un texte","fr":74.7,"re":66.0,"an":"2026"},"ecrire des syllabes dictees":{"c":"Écrire des syllabes dictées","fr":82.4,"re":73.4,"an":"2026"}},"maths":{"comparer des nombres":{"c":"Comparer des nombres","fr":81.5,"re":71.0,"an":"2026"},"ajouter : score detaille":{"c":"Ajouter : score détaillé","fr":69.9,"re":58.5,"an":"2026"},"resoudre des problemes":{"c":"Résoudre des problèmes","fr":60.5,"re":45.4,"an":"2026"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":85.9,"re":79.7,"an":"2026"},"soustraire : score detaille":{"c":"Soustraire : score détaillé","fr":71.3,"re":58.7,"an":"2026"},"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":82.0,"re":75.9,"an":"2026"}}},"ce1":{"maths":{"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":76.6,"re":68.3,"an":"2025"},"lire des nombres entiers":{"c":"Lire des nombres entiers","fr":78.4,"re":70.8,"an":"2025"},"resoudre des problemes":{"c":"Résoudre des problèmes","fr":48.0,"re":30.3,"an":"2025"},"memoriser des procedures (ajouter : score detaille)":{"c":"Mémoriser des procédures (Ajouter : score détaillé)","fr":62.3,"re":47.0,"an":"2025"},"memoriser des faits numeriques":{"c":"Mémoriser des faits numériques","fr":76.5,"re":67.9,"an":"2025"},"memoriser des procedures (soustraire : score detaille)":{"c":"Mémoriser des procédures (Soustraire : score détaillé)","fr":63.2,"re":52.4,"an":"2025"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":64.0,"re":57.2,"an":"2025"}},"francais":{"comprendre un texte lu":{"c":"Comprendre un texte lu","fr":83.2,"re":71.8,"an":"2025"},"lire a voix haute un texte":{"c":"Lire à voix haute un texte","fr":67.5,"re":58.4,"an":"2025"},"comprendre des phrases entendues":{"c":"Comprendre des phrases entendues","fr":82.3,"re":73.5,"an":"2025"},"ecrire des mots dictes":{"c":"Écrire des mots dictés","fr":72.4,"re":68.2,"an":"2025"},"lire a voix haute des mots":{"c":"Lire à voix haute des mots","fr":71.5,"re":62.7,"an":"2025"},"comprendre des mots entendus":{"c":"Comprendre des mots entendus","fr":77.0,"re":63.4,"an":"2025"},"comprendre des phrases lues":{"c":"Comprendre des phrases lues","fr":82.4,"re":73.1,"an":"2025"},"ecrire des syllabes dictees":{"c":"Écrire des syllabes dictées","fr":86.2,"re":78.6,"an":"2025"}}},"ce2":{"francais":{"differencier les principales classes de mots":{"c":"Différencier les principales classes de mots","fr":61.8,"re":52.7,"an":"2025"},"comprendre un texte et des phrases entendus":{"c":"Comprendre un texte et des phrases entendus","fr":81.3,"re":71.2,"an":"2025"},"ecrire des mots":{"c":"Écrire des mots","fr":66.1,"re":59.2,"an":"2025"},"lire a voix haute un texte":{"c":"Lire à voix haute un texte","fr":67.9,"re":60.7,"an":"2025"},"utiliser des marques d'accord pour les noms et adjectifs":{"c":"Utiliser des marques d'accord pour les noms et adjectifs","fr":60.4,"re":49.1,"an":"2025"},"reconnaitre les principaux constituants de la phrase":{"c":"Reconnaître les principaux constituants de la phrase","fr":55.2,"re":42.3,"an":"2025"},"comprendre un texte lu seul(e)":{"c":"Comprendre un texte lu seul(e)","fr":62.7,"re":53.4,"an":"2025"},"memoriser des temps de conjugaison":{"c":"Mémoriser des temps de conjugaison","fr":65.2,"re":50.7,"an":"2025"},"comprendre des phrases lues seul(e)":{"c":"Comprendre des phrases lues seul(e)","fr":81.4,"re":71.9,"an":"2025"}},"maths":{"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":83.5,"re":79.1,"an":"2025"},"reconnaitre un nombre a partir de sa decomposition additive":{"c":"Reconnaître un nombre à partir de sa décomposition additive","fr":68.5,"re":59.1,"an":"2025"},"memoriser des faits numeriques":{"c":"Mémoriser des faits numériques","fr":53.5,"re":44.7,"an":"2025"},"memoriser des procedures":{"c":"Mémoriser des procédures","fr":56.2,"re":42.8,"an":"2025"},"ordonner des nombres":{"c":"Ordonner des nombres","fr":69.2,"re":59.9,"an":"2025"},"resoudre des problemes":{"c":"Résoudre des problèmes","fr":47.7,"re":30.6,"an":"2025"},"lire des nombres entiers":{"c":"Lire des nombres entiers","fr":88.5,"re":83.4,"an":"2025"},"poser et calculer":{"c":"Poser et calculer","fr":48.3,"re":37.8,"an":"2025"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":64.6,"re":53.8,"an":"2025"}}},"cm1":{"francais":{"reconnaitre les principaux constituants de la phrase":{"c":"Reconnaître les principaux constituants de la phrase","fr":57.0,"re":42.7,"an":"2025"},"savoir trouver des mots de la meme famille":{"c":"Savoir trouver des mots de la même famille","fr":73.6,"re":56.9,"an":"2025"},"savoir trouver des synonymes":{"c":"Savoir trouver des synonymes","fr":61.0,"re":49.6,"an":"2025"},"memoriser des temps de conjugaison":{"c":"Mémoriser des temps de conjugaison","fr":50.3,"re":36.1,"an":"2025"},"comprendre un texte lu seul(e)":{"c":"Comprendre un texte lu seul(e)","fr":67.3,"re":58.4,"an":"2025"},"differencier les principales classes de mots":{"c":"Différencier les principales classes de mots","fr":62.8,"re":50.1,"an":"2025"},"utiliser des marques d'accord pour les noms et adjectifs":{"c":"Utiliser des marques d'accord pour les noms et adjectifs","fr":61.7,"re":47.3,"an":"2025"},"lire a voix haute un texte":{"c":"Lire à voix haute un texte","fr":57.7,"re":46.1,"an":"2025"},"ecrire des mots":{"c":"Écrire des mots","fr":60.7,"re":52.9,"an":"2025"},"identifier la relation sujet - verbe":{"c":"Identifier la relation sujet - verbe","fr":55.2,"re":46.0,"an":"2025"},"comprendre des textes entendus":{"c":"Comprendre des textes entendus","fr":78.4,"re":69.5,"an":"2025"}},"maths":{"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":84.9,"re":78.8,"an":"2025"},"memoriser des faits numeriques":{"c":"Mémoriser des faits numériques","fr":34.3,"re":25.4,"an":"2025"},"resoudre des problemes":{"c":"Résoudre des problèmes","fr":61.1,"re":38.7,"an":"2025"},"memoriser des procedures":{"c":"Mémoriser des procédures","fr":45.6,"re":32.0,"an":"2025"},"reconnaitre un nombre a partir de sa decomposition additive":{"c":"Reconnaître un nombre à partir de sa décomposition additive","fr":63.8,"re":51.8,"an":"2025"},"poser et calculer":{"c":"Poser et calculer","fr":52.1,"re":41.8,"an":"2025"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":75.8,"re":66.0,"an":"2025"}}},"cm2":{"francais":{"comprendre des textes entendus":{"c":"Comprendre des textes entendus","fr":75.4,"re":67.2,"an":"2025"},"maitriser l'accord du verbe conjugue":{"c":"Maîtriser l'accord du verbe conjugué","fr":47.8,"re":37.9,"an":"2025"},"ecrire des mots":{"c":"Écrire des mots","fr":65.0,"re":57.2,"an":"2025"},"reconnaitre les principaux constituants de la phrase":{"c":"Reconnaître les principaux constituants de la phrase","fr":54.5,"re":41.6,"an":"2025"},"differencier les principales classes de mots":{"c":"Différencier les principales classes de mots","fr":61.6,"re":48.9,"an":"2025"},"savoir trouver des synonymes et des mots de la meme famille":{"c":"Savoir trouver des synonymes et des mots de la même famille","fr":73.9,"re":61.0,"an":"2025"},"lire a voix haute un texte":{"c":"Lire à voix haute un texte","fr":53.2,"re":42.9,"an":"2025"},"comprendre un texte lu seul(e)":{"c":"Comprendre un texte lu seul(e)","fr":56.1,"re":43.3,"an":"2025"},"utiliser des marques d'accord pour les noms et adjectifs":{"c":"Utiliser des marques d'accord pour les noms et adjectifs","fr":60.5,"re":45.5,"an":"2025"}},"maths":{"resoudre des problemes":{"c":"Résoudre des problèmes","fr":50.6,"re":29.5,"an":"2025"},"utiliser differentes representations des nombres":{"c":"Utiliser différentes représentations des nombres","fr":61.2,"re":41.2,"an":"2025"},"memoriser des faits numeriques":{"c":"Mémoriser des faits numériques","fr":38.7,"re":30.2,"an":"2025"},"memoriser des procedures":{"c":"Mémoriser des procédures","fr":43.5,"re":27.4,"an":"2025"},"placer un nombre sur une ligne graduee":{"c":"Placer un nombre sur une ligne graduée","fr":58.0,"re":40.9,"an":"2025"},"ecrire des nombres entiers":{"c":"Écrire des nombres entiers","fr":80.8,"re":74.1,"an":"2025"},"poser et effectuer des operations":{"c":"Poser et effectuer des opérations","fr":45.9,"re":34.8,"an":"2025"}}}};
 function cleCompetence(s) {
   return normaliserMot(s).replace(/[\u200b-\u200d\ufeff]/g, "").replace(/\s+/g, " ").trim();
 }
@@ -5488,7 +5711,7 @@ function ouvrirSuivi(id) {
     ' <button class="mini suppr" onclick="supprimerNoteSuivi(' + id + ',' + i + ')" title="Supprimer">✖</button></div>'
   ).join("") : '<p style="opacity:.6;font-size:13px">Aucune observation pour l\'instant.</p>';
   m.innerHTML =
-    '<div class="modal-boite">' +
+    '<div class="modal-boite" tabindex="-1">' +
     '<div class="ligne" style="justify-content:space-between;align-items:center">' +
     '<h3 style="margin:0">' + animalAvatar(id) + ' ' + escapeHtml(nomAffiche(e.nom)) +
     ' <span class="badge b-gris">' + escapeHtml(e.classe) + '</span></h3>' +
@@ -5509,6 +5732,8 @@ function ouvrirSuivi(id) {
     notesHtml + '</div>' +
     '</div>';
   m.classList.add("ouvert");
+  const boite = m.querySelector(".modal-boite");
+  if (boite) boite.focus();
 }
 function fermerSuivi() {
   const m = document.getElementById("modal-suivi");
@@ -5542,7 +5767,7 @@ function changerDispositif(id, v) {
 
 // ---------- Sauvegarde & restauration complètes (JSON) ----------
 function sauvegarderTout() {
-  telecharger("papang-suivi-cohorte.json", JSON.stringify(etat));
+  telecharger("papang-suivi-cohorte.json", JSON.stringify(etat), "application/json;charset=utf-8");
   toast("Sauvegarde complète téléchargée 💾");
 }
 function restaurerDepuisTexte(txt) {
@@ -5673,7 +5898,7 @@ function imprimerDiplomes() {
       const notes = idx.parEleve.get(e.id) || [];
       const s = notes.length ? moyenne(notes.map(n => n.score)) : null;
       return '<div class="diplome"><div class="diplome-nom">' + animalAvatar(e.id) + ' ' +
-        escapeHtml(e.nom) + '</div><div>' + escapeHtml(e.classe) + '</div>' +
+        escapeHtml(nomAffiche(e.nom)) + '</div><div>' + escapeHtml(e.classe) + '</div>' +
         (s !== null ? '<div style="margin-top:6px">Moyenne : <b>' + fmt(s) + ' %</b></div>' : "") +
         '</div>';
     }).join(""));
@@ -5740,6 +5965,9 @@ renderTout();
   const b = document.querySelector ? document.querySelector('nav .onglet[data-cible="' + cible + '"]') : null;
   if (b) basculeOnglet(b);
 })();
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") fermerSuivi();
+});
 </script>
 </body>
 </html>
