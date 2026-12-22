@@ -587,8 +587,8 @@
       <h2>Tableau de bord</h2>
       <p class="sous">Filtrez les données puis regardez la cohorte évoluer. Le détail de chaque item, classe par classe, se trouve dans l'onglet « Items par items ».</p>
       <div class="ligne" style="margin-bottom:14px">
-        <select id="f-classe" onchange="renderBord()"></select>
-        <select id="f-annee" onchange="renderBord()"></select>
+        <select id="f-annee" aria-label="Année scolaire" onchange="renderBord()"></select>
+        <select id="f-classe" aria-label="Classe" onchange="renderBord()"></select>
         <select id="f-niveau" onchange="renderBord()"></select>
         <select id="f-seuil" onchange="changerSeuil(this.value)" title="En dessous de ce score, un résultat est signalé à accompagner">
           <option value="40">Alerte sous 40 %</option>
