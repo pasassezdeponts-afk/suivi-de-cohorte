@@ -132,6 +132,69 @@ test("Un classeur valide après 60 lignes vides n'est pas rejeté", async () => 
   } finally { lireClasseurXlsx = ancien; }
 });
 
+test("Le tableau de bord ne propose que les classes de l'année sélectionnée", () => {
+  const ancienDocument = globalThis.document;
+  const ancienEtat = etat;
+  const creeSelect = (valeur = "*") => ({
+    value: valeur,
+    options: [],
+    _html: "",
+    set innerHTML(html) {
+      this._html = html;
+      this.options = [...html.matchAll(/<option value="([^"]*)"/g)].map(m => ({ value: m[1] }));
+      this.value = this.options.length ? this.options[0].value : "";
+    },
+    get innerHTML() { return this._html; }
+  });
+  const elements = {
+    "f-classe": creeSelect(),
+    "f-annee": creeSelect(),
+    "f-niveau": creeSelect(),
+    "f-seuil": { value: "50", options: [{ value: "50" }] }
+  };
+  globalThis.document = {
+    getElementById(id) {
+      if (!elements[id]) elements[id] = { innerHTML: "", value: "*", options: [] };
+      return elements[id];
+    }
+  };
+  etat = {
+    eleves: [
+      { id: 1, nom: "Élève CE1", classe: "CE1 A" },
+      { id: 2, nom: "Élève CE2", classe: "CE2 B" },
+      { id: 3, nom: "Élève sans note", classe: "CM2 C" }
+    ],
+    notes: [
+      { idEleve: 1, annee: "2025-2026", evaluation: "ce1", matiere: "francais", score: 70 },
+      { idEleve: 2, annee: "2026-2027", evaluation: "ce2", matiere: "francais", score: 80 }
+    ],
+    national: [], items: [], historique: [], seuil: 50
+  };
+  try {
+    elements["f-annee"].value = "2026-2027";
+    renderBord();
+    const classes2026 = elements["f-classe"].options.map(o => o.value);
+    assertTest(JSON.stringify(classes2026) === JSON.stringify(["*", "CE2 B"]),
+      "Classes 2026-2027 incorrectes: " + classes2026.join(", "));
+    elements["f-classe"].value = "CE2 B";
+    elements["f-annee"].value = "2025-2026";
+    renderBord();
+    const classes2025 = elements["f-classe"].options.map(o => o.value);
+    assertTest(JSON.stringify(classes2025) === JSON.stringify(["*", "CE1 A"]),
+      "Classes 2025-2026 incorrectes: " + classes2025.join(", "));
+    assertTest(elements["f-classe"].value === "*",
+      "L'ancienne classe devrait être réinitialisée: " + elements["f-classe"].value);
+    elements["f-annee"].value = "*";
+    renderBord();
+    const toutesClasses = elements["f-classe"].options.map(o => o.value);
+    assertTest(JSON.stringify(toutesClasses) === JSON.stringify(["*", "CE1 A", "CE2 B", "CM2 C"]),
+      "Le filtre toutes années devrait conserver toutes les classes: " + toutesClasses.join(", "));
+  } finally {
+    globalThis.document = ancienDocument;
+    etat = ancienEtat;
+  }
+});
+
 (async () => {
   for (const t of testsAAExecuter) {
     try { await t.fn(); resultatsTests.push({ nom: t.nom, ok: true }); }

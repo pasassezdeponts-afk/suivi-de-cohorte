@@ -2287,6 +2287,15 @@ function filtresBord() {
     (niveau === "*" || n.evaluation === niveau));
   return { classe, annee, niveau, notes };
 }
+function classesBord(annee) {
+  let eleves = etat.eleves;
+  if (annee !== "*") {
+    const ids = new Set(etat.notes.filter(n => n.annee === annee).map(n => n.idEleve));
+    eleves = eleves.filter(e => ids.has(e.id));
+  }
+  return [...new Set(eleves.map(e => e.classe).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "fr"));
+}
 function diagrammeBarres(items) {
   if (!items.length) return "";
   const W = 560, H = 240, bas = 200, gauche = 10, largeurG = W / items.length;
@@ -2352,15 +2361,16 @@ function diagrammeLignes(points) {
   return svg;
 }
 function renderBord() {
-  const classes = [...new Set(etat.eleves.map(e => e.classe))].sort();
   const annees = [...new Set(etat.notes.map(n => n.annee))].sort();
   const niveaux = [...new Set(etat.notes.map(n => n.evaluation))].sort();
-  valeurSelecte("f-classe",
-    '<option value="*">Toutes les classes</option>' +
-    classes.map(c => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>').join(""));
   valeurSelecte("f-annee",
     '<option value="*">Toutes les années</option>' +
     annees.map(a => '<option value="' + a + '">' + a + '</option>').join(""));
+  const annee = document.getElementById("f-annee").value;
+  const classes = classesBord(annee);
+  valeurSelecte("f-classe",
+    '<option value="*">Toutes les classes</option>' +
+    classes.map(c => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>').join(""));
   valeurSelecte("f-niveau",
     '<option value="*">Tous les niveaux</option>' +
     niveaux.map(n => '<option value="' + n + '">' + niveauAffiche(n) + '</option>').join(""));
