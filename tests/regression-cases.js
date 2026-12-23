@@ -72,7 +72,7 @@ test("Supprimer un import préserve les fiches sans rapport", () => {
 test("L'export CSV échappe les séparateurs et guillemets", () => {
   etat = {
     eleves: [{ id: 1, nom: "Doe; Jane", classe: "CE2 \"A\"" }],
-    notes: [{ idEleve: 1, annee: "2026-2027", evaluation: "ce2", matiere: "francais", score: 75 }],
+    notes: [{ idEleve: 1, annee: "2026-2027", evaluation: "ce2", matiere: "francais", score: 75, classe: "CE2 \"A\"" }],
     national: [], items: [], historique: []
   };
   const anciens = [telecharger, toast];
@@ -165,8 +165,8 @@ test("Le tableau de bord ne propose que les classes de l'année sélectionnée",
       { id: 3, nom: "Élève sans note", classe: "CM2 C" }
     ],
     notes: [
-      { idEleve: 1, annee: "2025-2026", evaluation: "ce1", matiere: "francais", score: 70 },
-      { idEleve: 2, annee: "2026-2027", evaluation: "ce2", matiere: "francais", score: 80 }
+      { idEleve: 1, annee: "2025-2026", evaluation: "ce1", matiere: "francais", score: 70, classe: "CE1 A" },
+      { idEleve: 2, annee: "2026-2027", evaluation: "ce2", matiere: "francais", score: 80, classe: "CE2 B" }
     ],
     national: [], items: [], historique: [], seuil: 50
   };
@@ -192,6 +192,118 @@ test("Le tableau de bord ne propose que les classes de l'année sélectionnée",
   } finally {
     globalThis.document = ancienDocument;
     etat = ancienEtat;
+  }
+});
+
+test("Les classes 2021_2022 viennent des évaluations historiques", () => {
+  const ancienEtat = etat;
+  const ancienDocument = globalThis.document;
+  etat = {
+    eleves: [
+      { id: 1, nom: "Ancien CP", classe: "CM1 Pétrel" },
+      { id: 2, nom: "Ancien CE1", classe: "CE2 Hibou" },
+      { id: 3, nom: "Élève actuel", classe: "CM2 Bellier" }
+    ],
+    notes: [
+      { idEleve: 1, annee: "2021_2022", evaluation: "cp", matiere: "francais", score: 70, imps: { 11: 70 } },
+      { idEleve: 2, annee: "2021-2022", evaluation: "ce1", matiere: "francais", score: 80, imps: { 12: 80 } },
+      { idEleve: 3, annee: "2026-2027", evaluation: "cm2", matiere: "francais", score: 90, imps: { 13: 90 } }
+    ],
+    historique: [
+      { id: 11, nom: "9740182E_CPPAPANGUE_RestitutionCPM_2021_2022.xlsx", annee: "2021_2022", niveau: "cp", matiere: "francais", nbNotes: 1 },
+      { id: 12, nom: "9740182E_CE1HIRONDELLE_RestitutionCE1F_2021_2022.xlsx", annee: "2021-2022", niveau: "ce1", matiere: "francais", nbNotes: 1 },
+      { id: 13, nom: "9740182E_CM2BELLIER_RestitutionCM2M_2026_2027.xlsx", annee: "2026-2027", niveau: "cm2", matiere: "francais", nbNotes: 1 }
+    ],
+    national: [], items: [], seuil: 50
+  };
+  try {
+    const classes = classesBord("2021-2022");
+    assertTest(JSON.stringify(classes) === JSON.stringify(["CE1 Hirondelle", "CP Papangue"]),
+      "Classes historiques incorrectes: " + classes.join(", "));
+    assertTest(!classes.some(c => /^(CM1|CM2|CE2)/.test(c)),
+      "Une classe absente en 2021_2022 est affichée: " + classes.join(", "));
+    assertTest(JSON.stringify(classesBord("2021_2022")) === JSON.stringify(classes),
+      "Les écritures 2021_2022 et 2021-2022 devraient donner les mêmes classes");
+    assertTest(classeDeNote(etat.notes[0]) === "CP Papangue",
+      "La classe d'origine de la note n'est pas restituée: " + classeDeNote(etat.notes[0]));
+    globalThis.document = {
+      getElementById(id) {
+        return {
+          "f-classe": { value: "CP Papangue" },
+          "f-annee": { value: "2021-2022" },
+          "f-niveau": { value: "*" }
+        }[id];
+      }
+    };
+    const filtre = filtresBord();
+    assertTest(filtre.notes.length === 1 && filtre.notes[0].idEleve === 1,
+      "Le filtre de classe ne retrouve pas la note historique");
+    fiabiliserClassesNotes();
+    etat.historique = [];
+    assertTest(JSON.stringify(classesBord("2021-2022")) === JSON.stringify(classes),
+      "Les classes reconstituées devraient survivre à la suppression de l'historique");
+  } finally {
+    etat = ancienEtat;
+    globalThis.document = ancienDocument;
+  }
+});
+
+test("Un nouvel import conserve sa classe et son année normalisée", () => {
+  const ancienEtat = etat;
+  etat = { eleves: [], notes: [], national: [], items: [], historique: [], seqImp: 0 };
+  const im = {
+    nom: "copie-sans-classe.xlsx", feuille: "Scores_CP", cible: "ecole",
+    donnees: [["Léa", "CP PAPANGUE"]], groupesEleves: null,
+    transformer: () => [{ nom: "Léa", classe: "CP PAPANGUE", annee: "2021_2022",
+      niveau: "cp", matiere: "francais", score: 75 }]
+  };
+  try {
+    const options = { annee: "2021-2022", niveau: "cp", matiere: "francais" };
+    const resultat = traiterImport(im, options, 21);
+    assertTest(JSON.stringify(resultat.classes) === JSON.stringify(["CP Papangue"]),
+      "Classe absente du résultat d'import: " + resultat.classes.join(", "));
+    assertTest(etat.notes[0].classe === "CP Papangue" && etat.notes[0].annee === "2021-2022",
+      "La note ne conserve pas sa classe et son année normalisée");
+    assertTest(etat.notes[0].classesImps[21] === "CP Papangue",
+      "La classe de l'import n'est pas conservée");
+    noterHistorique(im.nom, im.feuille,
+      { annee: "2021_2022", niveau: "cp", matiere: "francais" }, resultat, 21);
+    assertTest(etat.historique[0].annee === "2021-2022" &&
+      JSON.stringify(etat.historique[0].classes) === JSON.stringify(["CP Papangue"]),
+      "L'historique ne conserve pas la classe évaluée");
+    assertTest(libelleClasseEvaluation("CM1 Pétrel Rivière", "2021-2022") === "CM1 Pétrel Rivière",
+      "Un libellé historique ne doit pas être rattaché à la liste 2026-2027");
+    assertTest(libelleClasseEvaluation("CPPAPANGUE", "2021-2022") === "CP Papangue",
+      "Le niveau collé au nom de la classe devrait être séparé");
+  } finally { etat = ancienEtat; }
+});
+
+test("Supprimer un import restaure aussi la classe précédente", () => {
+  const ancienEtat = etat;
+  const anciens = [sauverEtat, renderTout, toast];
+  etat = {
+    eleves: [{ id: 1, nom: "Léa", classe: "CM1 Pétrel" }],
+    notes: [{ idEleve: 1, annee: "2021-2022", evaluation: "cp", matiere: "francais",
+      score: 80, classe: "CE1 Hirondelle", imps: { 11: 70, 12: 80 },
+      classesImps: { 11: "CP Papangue", 12: "CE1 Hirondelle" } }],
+    historique: [
+      { id: 11, nom: "9740182E_CPPAPANGUE_RestitutionCPM_2021_2022.xlsx", annee: "2021-2022", niveau: "cp", matiere: "francais", nbNotes: 1 },
+      { id: 12, nom: "9740182E_CE1HIRONDELLE_RestitutionCE1F_2021_2022.xlsx", annee: "2021-2022", niveau: "cp", matiere: "francais", nbNotes: 1 }
+    ],
+    national: [], items: []
+  };
+  sauverEtat = () => {}; renderTout = () => {}; toast = () => {};
+  try {
+    supprimerImport(12);
+    assertTest(etat.notes.length === 1 && etat.notes[0].score === 70,
+      "Le score précédent n'a pas été restauré");
+    assertTest(classeDeNote(etat.notes[0]) === "CP Papangue",
+      "La classe précédente n'a pas été restaurée: " + classeDeNote(etat.notes[0]));
+    assertTest(JSON.stringify(classesBord("2021-2022")) === JSON.stringify(["CP Papangue"]),
+      "La liste des classes contient encore l'import supprimé");
+  } finally {
+    etat = ancienEtat;
+    [sauverEtat, renderTout, toast] = anciens;
   }
 });
 

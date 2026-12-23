@@ -866,6 +866,7 @@ function chargerEtat() {
         " — relue dans le titre du classeur de cette année");
     }
   }
+  if (fiabiliserClassesNotes() > 0) sauverEtat();
 }
 
 // ---------- Utilitaires ----------
@@ -954,6 +955,12 @@ function normaliserAnnee(v) {
   if (m) return m[1] + "-" + (parseInt(m[1], 10) + 1);
   return null;
 }
+function cleAnnee(v) {
+  return normaliserAnnee(v) || String(v || "");
+}
+function memeAnnee(a, b) {
+  return cleAnnee(a) === cleAnnee(b);
+}
 function normaliserNiveau(v) {
   const k = normaliserMot(v);
   if (!k) return null;
@@ -1008,6 +1015,16 @@ const CLASSES_ECOLE_2026_2027 = [
 function cleClasse(s) {
   return normaliserMot(s).replace(/[\s\-'’_.]/g, "");
 }
+function libelleClasseHistorique(s) {
+  const t = String(s || "").trim().replace(/^(MI-?CP|CP|CE1|CE2|CM1|CM2|6E)((?:-(?:MI-?CP|CP|CE1|CE2|CM1|CM2|6E))?)(?=[A-ZÀ-Þ])/i, "$1$2 ");
+  if (!t || t === "?") return t;
+  const NIV = "MI-CP|CP|CE1|CE2|CM1|CM2|6E";
+  const estNiveau = new RegExp("^(?:" + NIV + ")(?:-(?:" + NIV + "))*$", "i");
+  return t.split(/\s+/).map(mot =>
+    estNiveau.test(mot) ? mot.toUpperCase()
+      : mot.split("-").map(p => p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p).join("-")
+  ).join(" ");
+}
 // Libellé de classe à afficher et à enregistrer : le libellé officiel 2026-2027
 // si le libellé lu s'y rattache, sinon une casse propre au minimum (CP/CE1/…
 // en capitales, reste en casse lisible). « ? » et libellés vides inchangés.
@@ -1020,13 +1037,12 @@ function libelleClasse(s) {
     const cc = cleClasse(c);
     if (cle === cc || (cle.startsWith(cc) && cc.length > lg)) { trouvee = c; lg = cc.length; }
   });
-  if (trouvee) return trouvee;
-  const NIV = "MI-CP|CP|CE1|CE2|CM1|CM2|6E";
-  const estNiveau = new RegExp("^(?:" + NIV + ")(?:-(?:" + NIV + "))*$", "i");
-  return t.split(/\s+/).map(mot =>
-    estNiveau.test(mot) ? mot.toUpperCase()
-      : mot.split("-").map(p => p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p).join("-")
-  ).join(" ");
+  return trouvee || libelleClasseHistorique(t);
+}
+function libelleClasseEvaluation(s, annee) {
+  const t = String(s || "").trim();
+  if (!t || t === "?") return "";
+  return memeAnnee(annee, anneeCourante()) ? libelleClasse(t) : libelleClasseHistorique(t);
 }
 function detecterMapping(entetes) {
   const m = { nom: null, classe: null, annee: null, niveau: null, matiere: null,
@@ -1725,26 +1741,42 @@ function carteExcelHtml(im, i) {
     '</div></div>';
 }
 function ecarterImport(i) { importsEnAttente.splice(i, 1); renderImports(); }
-function upsertNote(idEleve, annee, evaluation, matiere, score, detail, groupe, groupeDetail, idImp) {
-  const ex = etat.notes.find(n => n.idEleve === idEleve && n.annee === annee &&
+function upsertNote(idEleve, annee, evaluation, matiere, score, detail, groupe, groupeDetail, idImp, classe = null) {
+  annee = cleAnnee(annee);
+  const ex = etat.notes.find(n => n.idEleve === idEleve && memeAnnee(n.annee, annee) &&
                                    n.evaluation === evaluation && n.matiere === matiere);
   if (ex) {
+    ex.annee = annee;
     // chaque import garde sa valeur (imps) : supprimer un import retire ou
     // rétablit exactement sa contribution ; l'affichage montre l'import le plus récent
     if (idImp) {
       if (!ex.imps) ex.imps = {};
       ex.imps[idImp] = score;
-      const clees = Object.keys(ex.imps).map(Number);
-      ex.score = ex.imps[Math.max(...clees)];
-    } else ex.score = score;
+      if (classe) {
+        if (!ex.classesImps) ex.classesImps = {};
+        ex.classesImps[idImp] = classe;
+      }
+      const clees = Object.keys(ex.imps).map(Number).filter(Number.isFinite);
+      const dernier = Math.max(...clees);
+      ex.score = ex.imps[dernier];
+      if (ex.classesImps && ex.classesImps[dernier]) ex.classe = ex.classesImps[dernier];
+      else if (classe) ex.classe = classe;
+    } else {
+      ex.score = score;
+      if (classe) ex.classe = classe;
+    }
     if (detail) ex.detail = detail;
     // le groupe de besoin vient de l'import d'une restitution DEPP : une saisie
     // manuelle ne l'efface pas, un nouvel import le met à jour
     if (groupe) { ex.groupe = groupe; ex.groupeDetail = groupeDetail || null; }
   } else {
     const n = { idEleve, annee, evaluation, matiere, score, detail: detail || null,
-      groupe: groupe || null, groupeDetail: groupeDetail || null };
-    if (idImp) { n.imps = {}; n.imps[idImp] = score; }
+      groupe: groupe || null, groupeDetail: groupeDetail || null, classe: classe || null };
+    if (idImp) {
+      n.imps = {};
+      n.imps[idImp] = score;
+      if (classe) { n.classesImps = {}; n.classesImps[idImp] = classe; }
+    }
     etat.notes.push(n);
   }
 }
@@ -1761,6 +1793,7 @@ function lireOptionsCarte(i, im) {
 // bloc (importerTout) ; la sauvegarde et le rendu restent à l'appelant.
 function traiterImport(im, o, idImp) {
   const notesG = new Map();
+  const classes = new Set();
   let nbEleves = 0, nbErreurs = 0;
   // Certains classeurs ne portent pas le libellé de classe dans leurs données :
   // il est alors relu dans le titre du fichier, entre les deux « _ ».
@@ -1816,18 +1849,23 @@ function traiterImport(im, o, idImp) {
       }
       if (im.cible === "ecole") {
         let id = null;
+        const classeBrute = (r.classe && r.classe !== "?") ? r.classe : (classeFichier || "");
         if (r.id) {
           if (etat.eleves.some(e => e.id === r.id)) id = r.id;
         } else if (r.nom) {
-          const elRec = elevePour(r.nom,
-            (r.classe && r.classe !== "?") ? r.classe : (classeFichier || "?"),
-            r.annee, r.niveau);
+          const elRec = elevePour(r.nom, classeBrute || "?", r.annee, r.niveau);
           id = elRec ? elRec.id : null;
         }
         if (id === null) { nbErreurs++; return; }
-        const cle = id + "|" + r.annee + "|" + r.niveau + "|" + r.matiere;
+        const eleve = etat.eleves.find(e => e.id === id);
+        const classeEvaluation = classeBrute ? libelleClasseEvaluation(classeBrute, r.annee) :
+          (memeAnnee(r.annee, anneeCourante()) && eleve ? eleve.classe : "");
+        if (classeEvaluation) classes.add(classeEvaluation);
+        const cle = id + "|" + cleAnnee(r.annee) + "|" + r.niveau + "|" + r.matiere;
         const g = notesG.get(cle) ||
-          { id, annee: r.annee, niveau: r.niveau, matiere: r.matiere, somme: 0, n: 0 };
+          { id, annee: r.annee, niveau: r.niveau, matiere: r.matiere,
+            classe: classeEvaluation || null, somme: 0, n: 0 };
+        if (!g.classe && classeEvaluation) g.classe = classeEvaluation;
         g.somme += r.score; g.n++;
         if (r.detail && Object.keys(r.detail).length) g.detail = r.detail;
         // groupe de besoin lu dans la feuille Groupes_… du classeur
@@ -1838,8 +1876,9 @@ function traiterImport(im, o, idImp) {
     });
   });
   notesG.forEach(g => upsertNote(g.id, g.annee, g.niveau, g.matiere, g.somme / g.n, g.detail || null,
-    g.groupe || null, g.groupeDetail || null, idImp));
-  return { nbNotes: notesG.size, nbEleves, nbErreurs };
+    g.groupe || null, g.groupeDetail || null, idImp, g.classe));
+  return { nbNotes: notesG.size, nbEleves, nbErreurs,
+    classes: [...classes].sort((a, b) => a.localeCompare(b, "fr")) };
 }
 function executerImport(i) {
   const im = importsEnAttente[i];
@@ -2107,8 +2146,9 @@ function noterHistorique(nom, feuille, o, r, idImp) {
   etat.historique.push({
     id: idImp || nouvelIdImport(),
     nom: nom || "", feuille: feuille || "",
-    annee: (o && o.annee) || "", niveau: (o && o.niveau) || "", matiere: (o && o.matiere) || "",
+    annee: cleAnnee((o && o.annee) || ""), niveau: (o && o.niveau) || "", matiere: (o && o.matiere) || "",
     nbNotes: r ? r.nbNotes : 0, nbEleves: r ? r.nbEleves : 0,
+    classes: r && Array.isArray(r.classes) ? r.classes : [],
     date: new Date().toISOString()
   });
 }
@@ -2120,9 +2160,9 @@ function renderHistorique() {
     c.innerHTML = '<p style="opacity:.6">Aucun import pour le moment — les prochains classeurs consigneront leur passage ici 🗂️</p>';
     return;
   }
-  const annees = [...new Set(h.map(x => x.annee).filter(Boolean))].sort().reverse();
+  const annees = [...new Set(h.map(x => cleAnnee(x.annee)).filter(Boolean))].sort().reverse();
   c.innerHTML = annees.map(a => {
-    const items = h.filter(x => x.annee === a);
+    const items = h.filter(x => memeAnnee(x.annee, a));
     return '<h3 style="font-size:15px;margin:14px 0 6px">📅 ' + a +
       ' <span class="badge b-gris">' + items.length + ' import(s)</span></h3>' +
       '<div class="hist-import">' + items.map(x =>
@@ -2144,6 +2184,7 @@ function renderHistorique() {
 function viderHistorique() {
   if (!Array.isArray(etat.historique) || !etat.historique.length) { toast("L'historique est déjà vide ✨"); return; }
   if (!confirm("Vider l'historique des imports ? Les résultats importés sont conservés.")) return;
+  fiabiliserClassesNotes();
   etat.historique = [];
   sauverEtat(); renderHistorique(); renderGrilleImport();
   toast("Historique vidé 🗑️ — vos résultats restent en place");
@@ -2167,6 +2208,7 @@ function supprimerImport(idImp) {
   if (!confirm("Supprimer l'import « " + ent.nom + " » ?\n" +
     visees + " résultat(s) seront retirés, ainsi que les fiches élèves devenues vides. " +
     "Les autres imports ne sont pas touchés.")) return;
+  fiabiliserClassesNotes();
   // notes : retirer la contribution de cet import ; une note importée plusieurs
   // fois retrouve la valeur de l'import restant le plus récent
   const restantes = [];
@@ -2174,8 +2216,19 @@ function supprimerImport(idImp) {
     if (!toucheNote(n)) { restantes.push(n); return; }
     if (n.imps) {
       delete n.imps[id];
-      const clees = Object.keys(n.imps).map(Number);
-      if (clees.length) { n.score = n.imps[Math.max(...clees)]; restantes.push(n); }
+      if (n.classesImps) delete n.classesImps[id];
+      const clees = Object.keys(n.imps).map(Number).filter(Number.isFinite);
+      if (clees.length) {
+        const dernier = Math.max(...clees);
+        n.score = n.imps[dernier];
+        n.classe = n.classesImps && n.classesImps[dernier] ? n.classesImps[dernier] : null;
+        if (!n.classe) {
+          const h = (etat.historique || []).find(x => parseInt(x.id, 10) === dernier);
+          const classes = classesDepuisHistorique(h);
+          if (classes.length === 1) n.classe = classes[0];
+        }
+        restantes.push(n);
+      }
       // plus aucune source : la note disparaît
     }
     // note non marquée : elle ne peut venir que de cet import → supprimée
@@ -2274,27 +2327,69 @@ function depotSurCase(fichiers, niveau, annee) {
 }
 
 // ---------- Tableau de bord ----------
+function classesDepuisHistorique(h) {
+  if (!h) return [];
+  const enregistrees = Array.isArray(h.classes) ? h.classes : (h.classe ? [h.classe] : []);
+  if (enregistrees.length) {
+    return [...new Set(enregistrees.filter(Boolean).map(c => libelleClasseHistorique(c)))];
+  }
+  const lue = classeDepuisNomFichier(h.nom || "");
+  return lue ? [libelleClasseHistorique(lue)] : [];
+}
+function classeDeNote(n) {
+  if (n.classe) return n.classe;
+  const ids = Object.keys(n.imps || {}).map(Number).filter(Number.isFinite).sort((a, b) => b - a);
+  for (const id of ids) {
+    if (n.classesImps && n.classesImps[id]) return n.classesImps[id];
+    const h = (etat.historique || []).find(x => parseInt(x.id, 10) === id);
+    const classes = classesDepuisHistorique(h);
+    if (classes.length === 1) return classes[0];
+  }
+  const candidats = (etat.historique || []).filter(h =>
+    memeAnnee(h.annee, n.annee) && h.niveau === n.evaluation &&
+    h.matiere === n.matiere && h.nbNotes !== 0);
+  const classes = new Set(candidats.flatMap(classesDepuisHistorique));
+  if (classes.size === 1) return [...classes][0];
+  if (memeAnnee(n.annee, anneeCourante())) {
+    const e = etat.eleves.find(x => x.id === n.idEleve);
+    return e ? e.classe || "" : "";
+  }
+  return "";
+}
+function fiabiliserClassesNotes() {
+  let nb = 0;
+  etat.notes.forEach(n => {
+    if (n.classe) return;
+    const classe = classeDeNote(n);
+    if (classe) { n.classe = classe; nb++; }
+  });
+  return nb;
+}
 function filtresBord() {
   const classe = document.getElementById("f-classe").value;
   const annee = document.getElementById("f-annee").value;
   const niveau = document.getElementById("f-niveau").value;
-  const ids = etat.eleves
-    .filter(e => classe === "*" || e.classe === classe)
-    .map(e => e.id);
   const notes = etat.notes.filter(n =>
-    ids.includes(n.idEleve) &&
-    (annee === "*" || n.annee === annee) &&
+    (classe === "*" || classeDeNote(n) === classe) &&
+    (annee === "*" || memeAnnee(n.annee, annee)) &&
     (niveau === "*" || n.evaluation === niveau));
   return { classe, annee, niveau, notes };
 }
 function classesBord(annee) {
-  let eleves = etat.eleves;
-  if (annee !== "*") {
-    const ids = new Set(etat.notes.filter(n => n.annee === annee).map(n => n.idEleve));
-    eleves = eleves.filter(e => ids.has(e.id));
+  const classes = new Set();
+  const ajouter = c => { if (c && c !== "?") classes.add(c); };
+  if (annee === "*") {
+    etat.eleves.forEach(e => ajouter(e.classe));
+    (etat.historique || []).filter(h => h.nbNotes !== 0)
+      .forEach(h => classesDepuisHistorique(h).forEach(ajouter));
+    etat.notes.forEach(n => ajouter(classeDeNote(n)));
+  } else {
+    (etat.historique || []).filter(h => memeAnnee(h.annee, annee) && h.nbNotes !== 0)
+      .forEach(h => classesDepuisHistorique(h).forEach(ajouter));
+    etat.notes.filter(n => memeAnnee(n.annee, annee))
+      .forEach(n => ajouter(classeDeNote(n)));
   }
-  return [...new Set(eleves.map(e => e.classe).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, "fr"));
+  return [...classes].sort((a, b) => a.localeCompare(b, "fr"));
 }
 function diagrammeBarres(items) {
   if (!items.length) return "";
@@ -2361,7 +2456,8 @@ function diagrammeLignes(points) {
   return svg;
 }
 function renderBord() {
-  const annees = [...new Set(etat.notes.map(n => n.annee))].sort();
+  const annees = [...new Set(etat.notes.map(n => cleAnnee(n.annee))
+    .concat((etat.historique || []).map(h => cleAnnee(h.annee))).filter(Boolean))].sort();
   const niveaux = [...new Set(etat.notes.map(n => n.evaluation))].sort();
   valeurSelecte("f-annee",
     '<option value="*">Toutes les années</option>' +
@@ -2425,11 +2521,11 @@ function renderBord() {
 
   if (f.niveau !== "*") {
     const anneesEv = [...new Set(
-      etat.notes.filter(n => n.evaluation === f.niveau).map(n => n.annee))].sort();
+      etat.notes.filter(n => n.evaluation === f.niveau).map(n => cleAnnee(n.annee)))].sort();
     const pts = anneesEv.map(a => {
       const ecole = moyenne(etat.notes.filter(n =>
-        n.evaluation === f.niveau && n.annee === a &&
-        (f.classe === "*" || (etat.eleves.find(e => e.id === n.idEleve) || { classe: "" }).classe === f.classe)
+        n.evaluation === f.niveau && memeAnnee(n.annee, a) &&
+        (f.classe === "*" || classeDeNote(n) === f.classe)
       ).map(n => n.score));
       return { annee: a, ecole: ecole || null };
     });
@@ -2459,7 +2555,7 @@ function renderBord() {
   const lignes = Object.keys(parEleve).map(id => {
     const e = etat.eleves.find(x => x.id === parseInt(id, 10));
     const pire = parEleve[id].sort((a, b) => a.score - b.score)[0];
-    return '<div class="alerte">⚠️ <b>' + (e ? escapeHtml(nomAffiche(e.nom)) : "?") + '</b> (' + (e ? escapeHtml(e.classe) : "?") +
+    return '<div class="alerte">⚠️ <b>' + (e ? escapeHtml(nomAffiche(e.nom)) : "?") + '</b> (' + (e ? escapeHtml(classeDeNote(pire) || "?") : "?") +
       ') — ' + niveauAffiche(pire.evaluation) + ' · ' + pire.matiere + ' : <b>' + fmt(pire.score) +
       ' %</b> en ' + pire.annee + '</div>';
   });
@@ -2574,18 +2670,30 @@ function fusionnerFichesEleves() {
         garde.suivi = (garde.suivi || []).concat(e.suivi);
       if (!garde.dispositif && e.dispositif) garde.dispositif = e.dispositif;
       etat.notes.filter(n => n.idEleve === e.id).forEach(n => {
-        const ex = etat.notes.find(x => x.idEleve === garde.id && x.annee === n.annee &&
+        const ex = etat.notes.find(x => x.idEleve === garde.id && memeAnnee(x.annee, n.annee) &&
           x.evaluation === n.evaluation && x.matiere === n.matiere);
         if (ex) {
+          ex.annee = cleAnnee(ex.annee);
+          const rangImport = note => Math.max(0, ...Object.keys(note.imps || {})
+            .map(Number).filter(Number.isFinite));
+          const rangEx = rangImport(ex), rangN = rangImport(n);
           if (n.imps || ex.imps) {
             const importsFusionnes = {};
             if (!n.imps) importsFusionnes[0] = n.score;
             if (!ex.imps) importsFusionnes[0] = ex.score;
             ex.imps = Object.assign(importsFusionnes, n.imps || {}, ex.imps || {});
+            if (n.classesImps || ex.classesImps) {
+              ex.classesImps = Object.assign({}, n.classesImps || {}, ex.classesImps || {});
+            }
             const clees = Object.keys(ex.imps).map(Number).filter(Number.isFinite);
             ex.score = ex.imps[Math.max(...clees)];
           } else {
             ex.score = (ex.score + n.score) / 2;
+          }
+          if (n.classe && (!ex.classe || rangN > rangEx)) ex.classe = n.classe;
+          if (ex.imps && ex.classesImps) {
+            const dernier = Math.max(...Object.keys(ex.imps).map(Number).filter(Number.isFinite));
+            if (ex.classesImps[dernier]) ex.classe = ex.classesImps[dernier];
           }
           if (!ex.detail && n.detail) ex.detail = n.detail;
           if (!ex.groupe && n.groupe) { ex.groupe = n.groupe; ex.groupeDetail = n.groupeDetail; }
@@ -5109,7 +5217,7 @@ function exporterNotes() {
   if (!etat.notes.length) { toast("Aucun résultat à exporter"); return; }
   const lignes = etat.notes.map(n => {
     const e = etat.eleves.find(x => x.id === n.idEleve);
-    return [e ? e.nom : "?", e ? e.classe : "?", n.annee, n.evaluation, n.matiere,
+    return [e ? e.nom : "?", classeDeNote(n) || "?", n.annee, n.evaluation, n.matiere,
       fmt(n.score).replace(",", ".")].map(celluleCsv).join(";");
   });
   telecharger("notes-cohorte.csv", "nom;classe;annee;evaluation;matiere;score\n" + lignes.join("\n"));
@@ -5132,7 +5240,8 @@ function importerNotesGrille(grille) {
       eleve = { id, nom: f[0], classe: libelleClasse(f[1]) };
       etat.eleves.push(eleve);
     }
-    upsertNote(eleve.id, annee, niveau, matiere, score);
+    upsertNote(eleve.id, annee, niveau, matiere, score, null, null, null, null,
+      libelleClasseEvaluation(f[1], annee));
     nb++;
   });
   sauverEtat(); renderTout();
@@ -5227,6 +5336,13 @@ function chargerDemo() {
     ],
     seqImp: 1
   };
+  etat.notes.forEach(n => {
+    const e = etat.eleves.find(x => x.id === n.idEleve);
+    if (!e) return;
+    n.classe = n.annee === "2025-2026"
+      ? e.classe.replace(/^CE2\b/, "CE1").replace(/^CM2\b/, "CM1")
+      : e.classe;
+  });
   sauverEtat(); renderTout(); confettis();
   toast("Données d'exemple chargées — elles sont fictives !");
 }
@@ -5519,7 +5635,11 @@ function renderSousLeFeu(f) {
     const mD = moyenne(sD), mA = moyenne(sA);
     const persiste = mD < seuil && mA < seuil;
     const chute = (mA - mD) >= 5;
-    if (persiste || chute) feu.push({ e, mD, mA, persiste, chute, anD: kD.split("|")[0], anA: kA.split("|")[0] });
+    if (persiste || chute) {
+      const noteD = notes.find(n => cleRepere(n) === kD);
+      feu.push({ e, mD, mA, persiste, chute, anD: kD.split("|")[0], anA: kA.split("|")[0],
+        classe: classeDeNote(noteD) || "" });
+    }
   });
   if (!feu.length) { c.innerHTML = ""; return; }
   feu.sort((a, b) => a.mD - b.mD);
@@ -5528,7 +5648,7 @@ function renderSousLeFeu(f) {
     (x.chute ? "chute de " + fmt(x.mA - x.mD) + " pts (" + fmt(x.mA) + " → " + fmt(x.mD) + " %)" : "");
   c.innerHTML = '<h3 style="font-size:15px">🔥 Élèves sous le feu — à suivre de près</h3>' +
     '<p style="font-size:12px;opacity:.6;margin:4px 0">Score moyen sous le seuil d\'alerte aux deux derniers repères consécutifs (la difficulté persiste), ou chute de 5 points ou plus entre ces deux repères. 📝 ouvre la fiche accompagnement.</p>' +
-    feu.map(x => '<div class="alerte">🔥 <b>' + escapeHtml(nomAffiche(x.e.nom)) + '</b> (' + escapeHtml(x.e.classe) +
+    feu.map(x => '<div class="alerte">🔥 <b>' + escapeHtml(nomAffiche(x.e.nom)) + '</b> (' + escapeHtml(x.classe || "?") +
       ') — ' + motif(x) + ' (' + x.anA + " → " + x.anD + ') ' +
       '<button class="mini" style="margin-left:6px" onclick="ouvrirSuivi(' + x.e.id + ')" title="Ouvrir la fiche accompagnement">📝</button></div>').join("");
 }
@@ -5790,6 +5910,7 @@ function restaurerDepuisTexte(txt) {
   if (!Array.isArray(etat.historique)) etat.historique = [];
   if (!Array.isArray(etat.items)) etat.items = [];
   if (!etat.ancienProjet) etat.ancienProjet = null;
+  fiabiliserClassesNotes();
   sauverEtat();
   renderTout();
   toast("Sauvegarde restaurée ✅");
@@ -5857,7 +5978,7 @@ function imprimerSynthese() {
     const e = etat.eleves.find(x => x.id === parseInt(id, 10));
     const pire = parEleve[id].sort((a, b) => a.score - b.score)[0];
     return '<li><b>' + escapeHtml(e ? nomAffiche(e.nom) : "?") + '</b> (' +
-      escapeHtml(e ? e.classe : "?") + ') — ' + niveauAffiche(pire.evaluation) + ' · ' +
+      escapeHtml(e ? classeDeNote(pire) || "?" : "?") + ') — ' + niveauAffiche(pire.evaluation) + ' · ' +
       pire.matiere + ' : ' + fmt(pire.score) + ' % en ' + pire.annee + '</li>';
   }).join("");
   const regs = detecterRegressions(f);
