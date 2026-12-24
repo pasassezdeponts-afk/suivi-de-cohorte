@@ -11,6 +11,11 @@ async function main() {
   if (positionAnnee < 0 || positionClasse < 0 || positionAnnee > positionClasse) {
     throw new Error("Le filtre Année doit précéder le filtre Classe dans le tableau de bord");
   }
+  const menuAides = html.match(/<select id="aide-rafale"[\s\S]*?<\/select>/i);
+  if (!menuAides || ["PAP", "PPRE", "PPS"].some(aide => !menuAides[0].includes('value="' + aide + '"')) ||
+      ["APC", "ESS", "EE"].some(aide => menuAides[0].includes('value="' + aide + '"'))) {
+    throw new Error("Le menu des aides doit proposer uniquement PAP, PPRE et PPS");
+  }
   const script = html.match(/<script>([\s\S]*?)<\/script>/i);
   if (!script) throw new Error("Script principal introuvable");
   const initialisation = script[1].lastIndexOf("\nchargerEtat();");
