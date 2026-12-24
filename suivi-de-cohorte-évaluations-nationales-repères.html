@@ -574,6 +574,27 @@
       </div>
       <div class="grille" id="liste-eleves"></div>
     </div>
+    <details class="carte" style="margin-top:16px">
+      <summary style="cursor:pointer;font-weight:700">⚡ Aides en rafale</summary>
+      <p class="sous" style="margin-top:10px">Coche plusieurs élèves, choisis PAP, PPRE ou PPS, puis applique en une seule opération.</p>
+      <div class="ligne" style="margin-bottom:10px">
+        <input type="text" id="rech-aide-rafale" placeholder="Filtrer un élève ou une classe…" oninput="renderAidesRafale()" style="flex:2;min-width:180px" />
+        <select id="aide-rafale" aria-label="Aide à attribuer">
+          <option value="">Choisir une aide…</option>
+          <option value="PAP">PAP</option>
+          <option value="PPRE">PPRE</option>
+          <option value="PPS">PPS</option>
+        </select>
+        <button class="action teal" onclick="appliquerAideRafale()">Appliquer aux cochés</button>
+        <button class="mini" onclick="appliquerAideRafale(true)">Retirer l’aide des cochés</button>
+      </div>
+      <div class="ligne" style="margin-bottom:8px">
+        <button class="mini" onclick="cocherAidesRafale(true)">Cocher les élèves affichés</button>
+        <button class="mini" onclick="cocherAidesRafale(false)">Tout décocher</button>
+        <span id="compteur-aides-rafale" style="font-size:12px;opacity:.7"></span>
+      </div>
+      <div id="liste-aides-rafale" style="max-height:320px;overflow:auto"></div>
+    </details>
     <div id="groupes-besoins"></div>
     <div class="carte" style="margin-top:16px">
       <h2>Trajectoire de la cohorte</h2>
@@ -1960,6 +1981,64 @@ function moyenneEleve(id) {
 }
 const ZOO = ["🦊", "🐼", "🐸", "🦁", "🐧", "🐨", "🐯", "🦉", "🐙", "🦋", "🐢", "🐝", "🐬", "🦔", "🐰", "🦄"];
 function animalAvatar(id) { return ZOO[id % ZOO.length]; }
+const AIDES_AUTORISEES = ["PAP", "PPRE", "PPS"];
+const selectionAidesRafale = new Set();
+function badgeAide(e) {
+  return e.dispositif ? ' <span class="badge b-vert" style="box-shadow:0 0 0 2px #bbf7d0;white-space:nowrap" title="Aide en cours">● ' +
+    escapeHtml(e.dispositif) + ' en cours</span>' : "";
+}
+function elevesAidesRafale() {
+  const q = normaliserMot((document.getElementById("rech-aide-rafale") || {}).value || "");
+  return etat.eleves.filter(e => !q || normaliserMot(e.nom).includes(q) || normaliserMot(e.classe).includes(q))
+    .sort((a, b) => (a.classe || "").localeCompare(b.classe || "", "fr") || a.nom.localeCompare(b.nom, "fr"));
+}
+function majCompteurAidesRafale() {
+  const c = document.getElementById("compteur-aides-rafale");
+  if (c) c.textContent = selectionAidesRafale.size + " élève(s) sélectionné(s)";
+}
+function basculerAideRafale(id, coche) {
+  if (coche) selectionAidesRafale.add(id);
+  else selectionAidesRafale.delete(id);
+  majCompteurAidesRafale();
+}
+function renderAidesRafale() {
+  const c = document.getElementById("liste-aides-rafale");
+  if (!c) return;
+  [...selectionAidesRafale].forEach(id => {
+    if (!etat.eleves.some(e => e.id === id)) selectionAidesRafale.delete(id);
+  });
+  const liste = elevesAidesRafale();
+  c.innerHTML = liste.length ? liste.map(e =>
+    '<label style="display:flex;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid #e2e8f0;cursor:pointer">' +
+    '<input type="checkbox" value="' + e.id + '" onchange="basculerAideRafale(' + e.id + ', this.checked)"' +
+    (selectionAidesRafale.has(e.id) ? " checked" : "") + '>' +
+    '<span style="flex:1;min-width:140px">' + escapeHtml(nomAffiche(e.nom)) + '</span>' +
+    '<span class="badge b-gris">' + escapeHtml(e.classe) + '</span>' + badgeAide(e) + '</label>').join("") :
+    '<p style="opacity:.6">Aucun élève ne correspond à ce filtre.</p>';
+  majCompteurAidesRafale();
+}
+function cocherAidesRafale(tout) {
+  elevesAidesRafale().forEach(e => {
+    if (tout) selectionAidesRafale.add(e.id);
+    else selectionAidesRafale.delete(e.id);
+  });
+  renderAidesRafale();
+}
+function appliquerAideRafale(retirer = false) {
+  const aide = retirer ? "" : (document.getElementById("aide-rafale") || {}).value || "";
+  if (!retirer && !AIDES_AUTORISEES.includes(aide)) { toast("Choisis PAP, PPRE ou PPS 🤝"); return; }
+  const ids = [...selectionAidesRafale].filter(id => etat.eleves.some(e => e.id === id));
+  if (!ids.length) { toast("Coche au moins un élève ✅"); return; }
+  ids.forEach(id => {
+    const e = etat.eleves.find(x => x.id === id);
+    e.dispositif = retirer ? null : aide;
+  });
+  sauverEtat();
+  selectionAidesRafale.clear();
+  renderCohorte();
+  toast(retirer ? "Aide retirée pour " + ids.length + " élève(s) ✅" :
+    "Aide " + aide + " en cours pour " + ids.length + " élève(s) ✅");
+}
 // La cohorte de l'année scolaire en cours (2026-2027 pour les Repères de
 // septembre 2026) : uniquement les élèves qui ont au moins une évaluation
 // nationale de cette année-là. Les fiches sans évaluation cette année
@@ -1973,6 +2052,7 @@ function elevesCohorte() {
 }
 
 function renderCohorte() {
+  renderAidesRafale();
   const c = document.getElementById("liste-eleves");
   if (!etat.eleves.length) {
     c.innerHTML = '<p style="opacity:.6">Aucun élève pour l\'instant — importez une restitution pour commencer</p>';
@@ -2028,8 +2108,7 @@ function renderCohorte() {
       '<div class="nom">' + escapeHtml(nomAffiche(e.nom)) + '</div>' +
       '<div style="margin:4px 0 2px"><span class="badge b-gris">' + escapeHtml(e.classe) + '</span>' +
       (annees.length ? ' <span class="badge b-gris">' + annees[annees.length - 1] + '</span>' : '') + fleche +
-      badgesGroupesFiche(e.id, idx) +
-      (e.dispositif ? ' <span class="badge b-gris">🤝 ' + escapeHtml(e.dispositif) + '</span>' : '') + '</div>' +
+      badgesGroupesFiche(e.id, idx) + badgeAide(e) + '</div>' +
       '<div class="jauge"><div style="width:' + pct + '%;background:' + coul + '"></div></div>' +
       sparkline(notes) +
       '<div style="font-size:12px;opacity:.65">' +
@@ -5064,7 +5143,7 @@ function renderEvalEcole() {
   });
   if (mv.sortis) pepites.push("<b>" + mv.sortis + " élève(s) sorti(s) du groupe à besoins</b> entre deux repères — la trajectoire la plus précieuse à citer");
   if (fluSolide !== null && fluSolide >= 50) pepites.push("Fluence : <b>" + fluSolide + " %</b> d'élèves au-dessus du seuil (exercices 🎤 des bilans GA)");
-  if (avecDispositif) pepites.push("<b>" + avecDispositif + " élève(s)</b> suivi(s) par un dispositif d'aide renseigné dans 🏫 (PAP, réseau, ULIS…)");
+  if (avecDispositif) pepites.push("<b>" + avecDispositif + " élève(s)</b> suivi(s) par un dispositif d'aide renseigné dans 🏫 (PAP, PPRE, PPS)");
   // classes dont toutes les compétences mesurées tiennent le seuil
   const classesSolides = [];
   [...s.doms.values()].forEach(d => d.items.length && d.classes.forEach((cc, cl) => {
@@ -5840,11 +5919,12 @@ function ouvrirSuivi(id) {
     '<span style="font-size:11px;opacity:.6">' + escapeHtml(s.d) + '</span><br>' + escapeHtml(s.txt) +
     ' <button class="mini suppr" onclick="supprimerNoteSuivi(' + id + ',' + i + ')" title="Supprimer">✖</button></div>'
   ).join("") : '<p style="opacity:.6;font-size:13px">Aucune observation pour l\'instant.</p>';
+  const aideActive = AIDES_AUTORISEES.includes(e.dispositif) ? e.dispositif : "";
   m.innerHTML =
     '<div class="modal-boite" tabindex="-1">' +
     '<div class="ligne" style="justify-content:space-between;align-items:center">' +
     '<h3 style="margin:0">' + animalAvatar(id) + ' ' + escapeHtml(nomAffiche(e.nom)) +
-    ' <span class="badge b-gris">' + escapeHtml(e.classe) + '</span></h3>' +
+    ' <span class="badge b-gris">' + escapeHtml(e.classe) + '</span><span id="badge-dispositif-modal">' + badgeAide(e) + '</span></h3>' +
     '<button class="mini suppr" onclick="fermerSuivi()" title="Fermer">✖</button></div>' +
     (parcours ? '<div style="margin-top:10px"><b style="font-size:12.5px">Parcours (' + notes.length + ' résultat(s))</b>' +
       '<div style="margin-top:4px">' + parcours + '</div>' + sparkline(notes) + '</div>' : '') +
@@ -5852,9 +5932,12 @@ function ouvrirSuivi(id) {
     '<div class="ligne" style="margin-top:6px">' +
     '<select id="sel-dispositif" onchange="changerDispositif(' + id + ', this.value)">' +
     '<option value="">Aucun</option>' +
-    ["PPRE", "PAP", "PPS", "APC", "ESS", "EE"].map(d =>
-      '<option value="' + d + '"' + (e.dispositif === d ? " selected" : "") + '>🤝 ' + d + '</option>').join("") +
-    '</select></div></div>' +
+    AIDES_AUTORISEES.map(d =>
+      '<option value="' + d + '"' + (aideActive === d ? " selected" : "") + '>🤝 ' + d + '</option>').join("") +
+    '</select></div>' +
+    (e.dispositif && !aideActive ? '<p style="font-size:12px;opacity:.65">Ancienne valeur conservée : ' +
+      escapeHtml(e.dispositif) + '</p>' : '') +
+    '</div>' +
     '<div style="margin-top:12px"><b style="font-size:12.5px">Accompagnement — observations datées</b>' +
     '<textarea id="suivi-texte" placeholder="Observation, conseil des maîtres, contact famille, remarque…" style="width:100%;min-height:64px;margin-top:6px"></textarea>' +
     '<div class="ligne" style="justify-content:flex-end;margin-top:6px">' +
@@ -5889,10 +5972,13 @@ function supprimerNoteSuivi(id, i) {
 function changerDispositif(id, v) {
   const e = etat.eleves.find(x => x.id === id);
   if (!e) return;
+  if (v && !AIDES_AUTORISEES.includes(v)) { toast("Choisis PAP, PPRE ou PPS 🤝"); return; }
   e.dispositif = v || null;
   sauverEtat();
   renderCohorte();
-  toast(v ? "Dispositif " + v + " noté 🤝" : "Dispositif retiré");
+  const badge = document.getElementById("badge-dispositif-modal");
+  if (badge) badge.innerHTML = badgeAide(e);
+  toast(v ? "Aide " + v + " en cours 🤝" : "Aide retirée");
 }
 
 // ---------- Sauvegarde & restauration complètes (JSON) ----------

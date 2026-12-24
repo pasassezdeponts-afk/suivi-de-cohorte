@@ -307,6 +307,74 @@ test("Supprimer un import restaure aussi la classe précédente", () => {
   }
 });
 
+test("Les aides sont limitées à PAP PPRE PPS avec un indicateur en cours", () => {
+  const ancienEtat = etat;
+  const ancienDocument = globalThis.document;
+  const anciens = [sauverEtat, renderCohorte, toast];
+  etat = {
+    eleves: [{ id: 1, nom: "Léa", classe: "CP A", dispositif: "PAP" }],
+    notes: [], national: [], items: [], historique: []
+  };
+  globalThis.document = { getElementById() { return null; } };
+  sauverEtat = () => {}; renderCohorte = () => {}; toast = () => {};
+  try {
+    assertTest(JSON.stringify(AIDES_AUTORISEES) === JSON.stringify(["PAP", "PPRE", "PPS"]),
+      "Les aides proposées ne sont pas limitées à PAP, PPRE et PPS");
+    const badge = badgeAide(etat.eleves[0]);
+    assertTest(badge.includes("b-vert") && badge.includes("●") && badge.includes("PAP en cours"),
+      "Le badge d'aide en cours est absent ou peu visible");
+    assertTest(badgeAide({ dispositif: null }) === "", "Un élève sans aide ne devrait avoir aucun badge");
+    changerDispositif(1, "APC");
+    assertTest(etat.eleves[0].dispositif === "PAP", "Une aide non autorisée a été acceptée");
+    changerDispositif(1, "PPS");
+    assertTest(etat.eleves[0].dispositif === "PPS", "Le changement d'aide autorisée a échoué");
+  } finally {
+    etat = ancienEtat;
+    globalThis.document = ancienDocument;
+    [sauverEtat, renderCohorte, toast] = anciens;
+  }
+});
+
+test("La saisie en rafale attribue et retire les aides groupées", () => {
+  const ancienEtat = etat;
+  const ancienDocument = globalThis.document;
+  const anciens = [sauverEtat, renderCohorte, renderAidesRafale, toast];
+  etat = {
+    eleves: [
+      { id: 1, nom: "Léa", classe: "CP A", dispositif: null },
+      { id: 2, nom: "Malo", classe: "CP A", dispositif: null },
+      { id: 3, nom: "Inès", classe: "CE1 B", dispositif: null }
+    ],
+    notes: [], national: [], items: [], historique: []
+  };
+  const elements = { "aide-rafale": { value: "PPRE" } };
+  globalThis.document = { getElementById(id) { return elements[id] || null; } };
+  sauverEtat = () => {}; renderCohorte = () => {}; renderAidesRafale = () => {}; toast = () => {};
+  selectionAidesRafale.clear();
+  try {
+    selectionAidesRafale.add(1);
+    selectionAidesRafale.add(2);
+    appliquerAideRafale();
+    assertTest(etat.eleves[0].dispositif === "PPRE" && etat.eleves[1].dispositif === "PPRE" &&
+      etat.eleves[2].dispositif === null, "L'attribution groupée est incorrecte");
+    assertTest(selectionAidesRafale.size === 0, "La sélection devrait être vidée après application");
+    selectionAidesRafale.add(1);
+    selectionAidesRafale.add(3);
+    appliquerAideRafale(true);
+    assertTest(etat.eleves[0].dispositif === null && etat.eleves[1].dispositif === "PPRE" &&
+      etat.eleves[2].dispositif === null, "Le retrait groupé est incorrect");
+    selectionAidesRafale.add(2);
+    elements["aide-rafale"].value = "APC";
+    appliquerAideRafale();
+    assertTest(etat.eleves[1].dispositif === "PPRE", "La rafale a accepté une aide non autorisée");
+  } finally {
+    selectionAidesRafale.clear();
+    etat = ancienEtat;
+    globalThis.document = ancienDocument;
+    [sauverEtat, renderCohorte, renderAidesRafale, toast] = anciens;
+  }
+});
+
 (async () => {
   for (const t of testsAAExecuter) {
     try { await t.fn(); resultatsTests.push({ nom: t.nom, ok: true }); }
