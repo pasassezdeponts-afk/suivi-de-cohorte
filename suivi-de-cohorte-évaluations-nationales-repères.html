@@ -496,7 +496,7 @@
   </div>
   <div>
     <h1>Suivi de cohorte</h1>
-    <p>Évaluations nationales Repères · CP → CM2 · école 9740182E (La Réunion)</p>
+    <p>Chaque progrès compte · Évaluations nationales Repères · CP → CM2 · école 9740182E (La Réunion)</p>
   </div>
   <div class="rang" id="rang-papang"></div>
   <button class="mini" id="btn-reunion" onclick="basculerReunion()" title="Masquer les noms pour projeter l'écran en réunion">Mode réunion</button>
@@ -568,7 +568,8 @@
           <option value="nom">A → Z</option>
           <option value="classe">Par classe</option>
           <option value="score">Meilleurs scores d'abord</option>
-          <option value="faible">À accompagner d'abord</option>
+          <option value="faible">Besoins d’appui d’abord</option>
+          <option value="progres">Plus grands progrès d’abord</option>
         </select>
         <button class="mini" onclick="imprimerDiplomes()" title="Imprimer les cartes des élèves qui ont le plus progressé entre leurs deux derniers repères">Diplômes</button>
       </div>
@@ -598,7 +599,7 @@
     <div id="groupes-besoins"></div>
     <div class="carte" style="margin-top:16px">
       <h2>Trajectoire de la cohorte</h2>
-      <p class="sous">Évolution du niveau moyen de la cohorte repère après repère, du premier au dernier : une ligne par matière (aucune moyenne ne mélange français et maths), le seuil d'alerte en pointillés rouges. Une cohorte qui décroche ou qui progresse se voit d'un coup d'œil, année après année.</p>
+      <p class="sous">Évolution du niveau moyen de la cohorte repère après repère, du premier au dernier : une ligne par matière (aucune moyenne ne mélange français et maths), le repère d’appui en pointillés. Les progrès se célèbrent et les besoins d’appui invitent à ajuster les actions, année après année.</p>
       <div id="traj-cohorte"></div>
     </div>
   </section>
@@ -611,20 +612,22 @@
         <select id="f-annee" aria-label="Année scolaire" onchange="renderBord()"></select>
         <select id="f-classe" aria-label="Classe" onchange="renderBord()"></select>
         <select id="f-niveau" onchange="renderBord()"></select>
-        <select id="f-seuil" onchange="changerSeuil(this.value)" title="En dessous de ce score, un résultat est signalé à accompagner">
-          <option value="40">Alerte sous 40 %</option>
-          <option value="45">Alerte sous 45 %</option>
-          <option value="50" selected>Alerte sous 50 %</option>
-          <option value="55">Alerte sous 55 %</option>
-          <option value="60">Alerte sous 60 %</option>
+        <select id="f-seuil" onchange="changerSeuil(this.value)" title="Repère pour choisir un appui pédagogique">
+          <option value="40">Repère d’appui sous 40 %</option>
+          <option value="45">Repère d’appui sous 45 %</option>
+          <option value="50" selected>Repère d’appui sous 50 %</option>
+          <option value="55">Repère d’appui sous 55 %</option>
+          <option value="60">Repère d’appui sous 60 %</option>
         </select>
         <button class="mini" onclick="imprimerSynthese()" title="Imprimer la synthèse du filtre courant">Fiche de synthèse</button>
       </div>
       <div class="cartes-stats" id="stats"></div>
       <div id="stats-matieres" style="margin-top:14px"></div>
+      <div id="progres-eleves" style="margin-top:14px"></div>
       <div id="chaleur-competences" style="margin-top:14px"></div>
       <div id="pos-nationale" style="margin-top:14px"></div>
       <div id="missions" style="margin-bottom:16px"></div>
+      <div id="assistant-pedagogique" style="margin-bottom:16px"></div>
       <div id="graph-matieres"></div>
       <div id="graph-evolution" style="margin-top:14px"></div>
       <div id="alertes" style="margin-top:14px"></div>
@@ -650,12 +653,12 @@
     </div>
     <div class="carte">
       <h2>Compétences — toute la scolarité</h2>
-      <p class="sous">Toutes les compétences évaluées aux repères (CP → 6e), ligne par ligne, pour voir sur la durée ce qui progresse et ce qui fragilise. Le détail est conservé à chaque import d'une restitution DEPP.</p>
+      <p class="sous">Toutes les compétences évaluées aux repères (CP → 6e), ligne par ligne, pour célébrer les progrès et ajuster les appuis dans la durée. Le détail est conservé à chaque import d'une restitution DEPP.</p>
       <div class="ligne" style="margin-bottom:14px">
         <select id="cp-eleve" onchange="renderCompetences()"></select>
         <select id="cp-tri" onchange="renderCompetences()">
           <option value="alpha">A → Z</option>
-          <option value="score">Priorités : dernier score le plus faible d'abord</option>
+          <option value="score">Besoins d’appui : dernier score le plus bas d’abord</option>
           <option value="evol">Évolution : la plus forte hausse au dernier repère d'abord</option>
         </select>
       </div>
@@ -2051,6 +2054,132 @@ function elevesCohorte() {
   return etat.eleves.filter(e => ids.has(e.id));
 }
 
+const SEUIL_PROGRES = 3;
+function progresParMatiere(notes) {
+  return ["francais", "maths"].map(matiere => {
+    const ns = notes.filter(n => n.matiere === matiere && n.annee && n.annee !== "?");
+    const reps = [...new Set(ns.map(cleRepere))].sort();
+    if (reps.length < 2) return null;
+    const kA = reps[reps.length - 2], kD = reps[reps.length - 1];
+    const scores = k => ns.filter(n => cleRepere(n) === k).map(n => n.score);
+    const avant = moyenne(scores(kA)), apres = moyenne(scores(kD));
+    return { matiere, avant, apres, delta: apres - avant, repereAvant: kA, repereApres: kD };
+  }).filter(Boolean);
+}
+function syntheseProgresEleves(notes) {
+  return [...new Set(notes.map(n => n.idEleve))].map(idEleve => ({
+    idEleve,
+    progres: progresParMatiere(notes.filter(n => n.idEleve === idEleve))
+      .filter(p => p.delta >= SEUIL_PROGRES)
+  })).filter(x => x.progres.length);
+}
+function meilleurProgres(notes) {
+  const progres = progresParMatiere(notes);
+  return progres.length ? progres.sort((a, b) => b.delta - a.delta)[0] : null;
+}
+function renderProgresEleves(notes) {
+  const c = document.getElementById("progres-eleves");
+  if (!c) return;
+  if (!notes.length) { c.innerHTML = ""; return; }
+  const eleves = syntheseProgresEleves(notes);
+  if (!eleves.length) {
+    c.innerHTML = '<div class="conseil">🌱 <b>Le prochain progrès se prépare avec un petit objectif observable.</b> ' +
+      'Choisissez une compétence, une action courte et une réévaluation rapprochée : les hausses d’au moins ' +
+      SEUIL_PROGRES + ' points apparaîtront ici.</div>';
+    return;
+  }
+  const gains = eleves.flatMap(x => x.progres.map(p => p.delta));
+  const lignes = eleves.slice().sort((a, b) => {
+    const ea = etat.eleves.find(e => e.id === a.idEleve), eb = etat.eleves.find(e => e.id === b.idEleve);
+    return (ea ? ea.nom : "").localeCompare(eb ? eb.nom : "", "fr");
+  }).slice(0, 6).map(x => {
+    const e = etat.eleves.find(el => el.id === x.idEleve);
+    return '<div style="padding:6px 0;border-bottom:1px solid #dcfce7"><b>' +
+      escapeHtml(e ? nomAffiche(e.nom) : "?") + '</b> ' + x.progres.map(p =>
+        '<span class="badge b-vert" title="' + fmt(p.avant) + ' % → ' + fmt(p.apres) + ' %">' +
+        (p.matiere === "francais" ? "📖" : "➗") + ' +' + fmt(p.delta) + ' pts</span>').join(" ") + '</div>';
+  }).join("");
+  c.innerHTML = '<div class="conseil" style="background:#f0fdf4;border-color:#bbf7d0">' +
+    '<h3 style="font-size:15px">🌟 Les progrès à célébrer</h3>' +
+    '<p><b>' + eleves.length + ' élève(s) en progrès</b> · hausse moyenne <b>+' + fmt(moyenne(gains)) + ' pts</b></p>' +
+    lignes + (eleves.length > 6 ? '<p style="font-size:12px">… et ' + (eleves.length - 6) + ' autre(s) élève(s) en progrès.</p>' : '') +
+    '<p style="font-size:12px;opacity:.7">Un progrès est une hausse d’au moins ' + SEUIL_PROGRES +
+    ' points entre les deux derniers repères d’une même matière. Si les épreuves diffèrent, cet indice reste à croiser avec vos observations et les productions des élèves.</p></div>';
+}
+function construireConseilsPedagogiques(notes) {
+  if (!notes.length) return [];
+  const conseils = [];
+  const progres = syntheseProgresEleves(notes);
+  if (progres.length) {
+    const gains = progres.flatMap(x => x.progres.map(p => p.delta));
+    conseils.push({
+      titre: "🌟 S’appuyer sur les progrès déjà visibles",
+      preuve: progres.length + " élève(s) progressent d’au moins " + SEUIL_PROGRES + " points · hausse moyenne +" + fmt(moyenne(gains)) + " pts.",
+      pourquoi: "Ces hausses sont des indices encourageants. Elles peuvent être liées aux actions menées, mais des épreuves différentes ne se comparent pas parfaitement : il faut les croiser avec vos observations.",
+      action: "En conseil de cycle, faire identifier une pratique associée à ces progrès, la partager avec les collègues et la réessayer avec un petit groupe.",
+      competence: "Analyser ses pratiques à partir de preuves et réguler son enseignement.",
+      indicateur: "Une pratique partagée, puis un court réessai avec des productions avant/après."
+    });
+  }
+  const reps = [...new Set(notes.map(cleRepere))].sort();
+  const dernier = reps[reps.length - 1];
+  const recentes = notes.filter(n => cleRepere(n) === dernier);
+  const stats = ["francais", "maths"].map(matiere => {
+    const ns = recentes.filter(n => n.matiere === matiere);
+    return ns.length ? { matiere, moy: moyenne(ns.map(n => n.score)), ns } : null;
+  }).filter(Boolean);
+  const fort = stats.slice().sort((a, b) => b.moy - a.moy)[0];
+  if (fort && fort.moy >= 60) {
+    conseils.push({
+      titre: "💪 Capitaliser sur un point fort",
+      preuve: (fort.matiere === "francais" ? "Français" : "Maths") + " : moyenne de " + fmt(fort.moy) + " % au dernier repère (" + dernier.split("|")[0] + ").",
+      pourquoi: "Un point fort est un levier pour donner du sens aux autres apprentissages et permettre à chaque élève de vivre une réussite.",
+      action: "Partir de ce domaine maîtrisé pour introduire une notion plus difficile : lecture de consignes, explication à un pair ou problème ouvert.",
+      competence: "Différencier en s’appuyant sur les réussites et favoriser le transfert des apprentissages.",
+      indicateur: "Des élèves utilisent spontanément ce point fort pour résoudre une nouvelle tâche."
+    });
+  }
+  const appui = stats.slice().sort((a, b) => a.moy - b.moy)[0];
+  if (appui) {
+    const sous = appui.moy < seuilAlerte();
+    conseils.push({
+      titre: "🎯 Choisir un petit pas d’appui plutôt que multiplier les actions",
+      preuve: (appui.matiere === "francais" ? "Français" : "Maths") + " : " + fmt(appui.moy) + " % au dernier repère · " +
+        appui.ns.filter(n => n.score < seuilAlerte()).length + " résultat(s) sous le repère de " + seuilAlerte() + " %.",
+      pourquoi: sous ? "Ce résultat signale un besoin d’appui, pas une cause ni un potentiel figé. Les items et les productions permettent de préciser le prochain enseignement."
+        : "Même au-dessus du repère, ce domaine offre une marge de progression. Un objectif précis évite de disperser les efforts.",
+      action: "Pendant une semaine, reprendre un seul item 10 minutes, trois fois, avec manipulation ou explicitation, puis réévaluer ce même item.",
+      competence: "Conduire une évaluation formative, différencier et ajuster son enseignement.",
+      indicateur: "Le même item est réussi par davantage d’élèves une semaine plus tard ; noter aussi ceux qui ont encore besoin d’appui."
+    });
+  }
+  const collaboration = {
+    titre: "👥 Faire grandir les pratiques collectivement",
+    preuve: notes.length + " résultat(s) sont disponibles. Ils décrivent des acquis à un instant T, jamais le potentiel ou la valeur d’un élève.",
+    pourquoi: "Croiser scores, items, observations et productions évite les interprétations hâtives et rend les décisions pédagogiques plus justes.",
+    action: "En conseil de cycle, analyser ensemble une production avant/après, choisir un essai commun et fixer une courte réévaluation.",
+    competence: "Analyser collectivement les productions et construire une différenciation cohérente.",
+    indicateur: "Une production avant/après et un compte rendu de cinq lignes sur ce qui a aidé les élèves."
+  };
+  const appuiPrioritaire = conseils.find(x => x.titre.startsWith("🎯"));
+  const selection = conseils.filter(x => x === conseils[0] || x === appuiPrioritaire).slice(0, 2);
+  return selection.concat(collaboration);
+}
+function renderAssistantPedagogique(notes) {
+  const c = document.getElementById("assistant-pedagogique");
+  if (!c) return;
+  const conseils = construireConseilsPedagogiques(notes);
+  c.innerHTML = '<div style="margin-top:16px"><h3 style="font-size:15px">🤖 Assistant IA pédagogique explicable</h3>' +
+    '<p style="font-size:12px;opacity:.7">IA à règles, locale et transparente : chaque piste montre ses preuves et ses limites. Vous gardez la décision pédagogique.</p>' +
+    (conseils.length ? conseils.map(x => '<div class="conseil" style="margin-top:8px"><b>' + escapeHtml(x.titre) + '</b>' +
+      '<p><b>Ce que disent les données :</b> ' + escapeHtml(x.preuve) + '</p>' +
+      '<p><b>Pourquoi ce conseil :</b> ' + escapeHtml(x.pourquoi) + '</p>' +
+      '<p><b>À essayer en classe :</b> ' + escapeHtml(x.action) + '</p>' +
+      '<p><b>Compétence enseignant :</b> ' + escapeHtml(x.competence) + '</p>' +
+      '<p><b>Preuve de progrès à rechercher :</b> ' + escapeHtml(x.indicateur) + '</p></div>').join("") :
+      '<div class="conseil">Importez des résultats pour obtenir des pistes expliquées à partir de vos données.</div>') + '</div>';
+}
+
 function renderCohorte() {
   renderAidesRafale();
   const c = document.getElementById("liste-eleves");
@@ -2072,6 +2201,10 @@ function renderCohorte() {
   let liste = dansCohorte.filter(e =>
     !q || normaliserMot(e.nom).includes(q) || normaliserMot(e.classe).includes(q));
   if (tri === "classe") liste.sort((a, b) => a.classe.localeCompare(b.classe, "fr") || a.nom.localeCompare(b.nom, "fr"));
+  else if (tri === "progres") liste.sort((a, b) => {
+    const pa = meilleurProgres(idx.parEleve.get(a.id) || []), pb = meilleurProgres(idx.parEleve.get(b.id) || []);
+    return (pb ? pb.delta : -999) - (pa ? pa.delta : -999);
+  });
   else if (tri === "score") liste.sort((a, b) => (scoreDe(b) === null ? -1 : scoreDe(b)) - (scoreDe(a) === null ? -1 : scoreDe(a)));
   else if (tri === "faible") liste.sort((a, b) => (scoreDe(a) === null ? 101 : scoreDe(a)) - (scoreDe(b) === null ? 101 : scoreDe(b)));
   else liste.sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
@@ -2086,6 +2219,7 @@ function renderCohorte() {
   }
   c.innerHTML = liste.map(e => {
     const notes = idx.parEleve.get(e.id) || [];
+    const progresPositifs = progresParMatiere(notes).filter(p => p.delta >= SEUIL_PROGRES);
     const annees = [...new Set(notes.map(n => n.annee))].sort();
     const sGlob = notes.length ? moyenne(notes.map(n => n.score)) : null;
     // dernière/première ÉVALUATION (une année CP contient CP sept. + mi-CP janv.)
@@ -2108,7 +2242,9 @@ function renderCohorte() {
       '<div class="nom">' + escapeHtml(nomAffiche(e.nom)) + '</div>' +
       '<div style="margin:4px 0 2px"><span class="badge b-gris">' + escapeHtml(e.classe) + '</span>' +
       (annees.length ? ' <span class="badge b-gris">' + annees[annees.length - 1] + '</span>' : '') + fleche +
-      badgesGroupesFiche(e.id, idx) + badgeAide(e) + '</div>' +
+      badgesGroupesFiche(e.id, idx) + progresPositifs.map(p =>
+        ' <span class="badge b-vert" title="' + fmt(p.avant) + ' % → ' + fmt(p.apres) + ' %">📈 ' +
+        (p.matiere === "francais" ? "Français" : "Maths") + ' +' + fmt(p.delta) + ' pts</span>').join("") + badgeAide(e) + '</div>' +
       '<div class="jauge"><div style="width:' + pct + '%;background:' + coul + '"></div></div>' +
       sparkline(notes) +
       '<div style="font-size:12px;opacity:.65">' +
@@ -2556,13 +2692,15 @@ function renderBord() {
 
   const f = filtresBord();
   const v = f.notes.map(n => n.score);
-  const nbAlerte = f.notes.filter(n => n.score < seuilAlerte()).length;
+  const progresEleves = syntheseProgresEleves(f.notes);
+  const gainsProgres = progresEleves.flatMap(x => x.progres.map(p => p.delta));
+  const gainMoyen = gainsProgres.length ? moyenne(gainsProgres) : null;
 
   document.getElementById("stats").innerHTML =
     '<div class="stat"><span class="ico">📝</span><div class="val">' + f.notes.length + '</div><div class="etq">résultats pris en compte</div></div>' +
     '<div class="stat"><span class="ico">🎯</span><div class="val">' + (v.length ? fmt(moyenne(v)) : "—") + ' %</div><div class="etq">moyenne école</div></div>' +
     '<div class="stat"><span class="ico">⚖️</span><div class="val">' + (v.length ? fmt(mediane(v)) : "—") + ' %</div><div class="etq">médiane</div></div>' +
-    '<div class="stat"><span class="ico">🆘</span><div class="val" style="color:' + (nbAlerte ? "#b91c1c" : "#15803d") + '">' + nbAlerte + '</div><div class="etq">scores sous ' + seuilAlerte() + ' % ⚠️</div></div>';
+    '<div class="stat"><span class="ico">🌱</span><div class="val" style="color:#15803d">' + (gainMoyen === null ? "—" : "+" + fmt(gainMoyen) + " pts") + '</div><div class="etq">progrès moyen · ' + progresEleves.length + ' élève(s)</div></div>';
 
   // Moyenne, médiane et écart-type pour le français et pour les maths : ils
   // suivent les mêmes filtres que le reste du tableau de bord (classe, année,
@@ -2581,6 +2719,8 @@ function renderBord() {
     ligneMat("📖 Français", valsMatiere("francais")) +
     ligneMat("➗ Maths", valsMatiere("maths")) + '</table>' +
     '<p style="font-size:12px;opacity:.6">L\'écart-type mesure la dispersion des scores autour de la moyenne : plus il est petit, plus le groupe est homogène.</p>';
+  renderProgresEleves(f.notes);
+  renderAssistantPedagogique(f.notes);
 
   const groupes = {};
   f.notes.forEach(n => {
@@ -2617,7 +2757,7 @@ function renderBord() {
       '<p style="font-size:13px;opacity:.6">💡 Choisis un niveau précis pour voir l\'évolution sur plusieurs années.</p>';
   }
 
-  // « Élèves à accompagner en priorité » : quand un niveau précis est choisi,
+  // « Des appuis pour faire progresser » : quand un niveau précis est choisi,
   // ne garder que les résultats de la DERNIÈRE année scolaire de ce niveau.
   // Le CE1 fragile d'il y a deux ans est aujourd'hui en CE3 : il n'a plus
   // rien à faire dans la liste des CE1 à accompagner. Sans filtre de niveau,
@@ -2634,29 +2774,29 @@ function renderBord() {
   const lignes = Object.keys(parEleve).map(id => {
     const e = etat.eleves.find(x => x.id === parseInt(id, 10));
     const pire = parEleve[id].sort((a, b) => a.score - b.score)[0];
-    return '<div class="alerte">⚠️ <b>' + (e ? escapeHtml(nomAffiche(e.nom)) : "?") + '</b> (' + (e ? escapeHtml(classeDeNote(pire) || "?") : "?") +
+    return '<div class="conseil">🤝 <b>' + (e ? escapeHtml(nomAffiche(e.nom)) : "?") + '</b> (' + (e ? escapeHtml(classeDeNote(pire) || "?") : "?") +
       ') — ' + niveauAffiche(pire.evaluation) + ' · ' + pire.matiere + ' : <b>' + fmt(pire.score) +
-      ' %</b> en ' + pire.annee + '</div>';
+      ' %</b> en ' + pire.annee + '<br><span style="font-size:12px;opacity:.7">À partir de ses réussites, choisir un petit objectif observable et le réévaluer.</span></div>';
   });
   document.getElementById("alertes").innerHTML =
-    lignes.length ? '<h3 style="font-size:15px">Élèves à accompagner en priorité</h3>' + lignes.join("") :
-    (f.notes.length ? '<div class="conseil">🦅 <b>Papang dit :</b> aucun score sous ' + seuilAlerte() +
-      ' % dans ce filtre — bravo à la cohorte 🎉</div>' : "");
+    lignes.length ? '<h3 style="font-size:15px">🤝 Des appuis pour faire progresser</h3>' + lignes.join("") :
+    (f.notes.length ? '<div class="conseil">🌟 <b>Des réussites à célébrer :</b> tous les résultats sont au-dessus du repère de ' + seuilAlerte() +
+      ' % dans ce filtre. Proposez maintenant de nouveaux défis pour continuer à progresser.</div>' : "");
 
-  // Régressions à surveiller : chute de 5 points ou plus entre deux repères
+  // Des progrès à consolider : chute de 5 points ou plus entre deux repères
   // consécutifs, dans les données du filtre courant.
   const regBox = document.getElementById("regressions");
   if (regBox) {
     const regs = detecterRegressions(f);
     regBox.innerHTML = regs.length
-      ? '<h3 style="font-size:15px">Régressions à surveiller</h3>' +
+      ? '<h3 style="font-size:15px">🌱 Des progrès à consolider</h3>' +
         regs.map(r => {
           const e = etat.eleves.find(x => x.id === r.idEleve);
-          return '<div class="alerte">📉 <b>' + escapeHtml(e ? nomAffiche(e.nom) : "?") + '</b> — ' +
+          return '<div class="conseil">🤝 <b>' + escapeHtml(e ? nomAffiche(e.nom) : "?") + '</b> — ' +
             r.matiere + ' : ' + fmt(r.avant) + ' % → <b>' + fmt(r.apres) + ' %</b> (' +
-            r.anneeAvant + ' → ' + r.anneeApres + ')</div>';
+            r.anneeAvant + ' → ' + r.anneeApres + ')<br><span style="font-size:12px;opacity:.7">Repérer ce qui avait aidé auparavant et proposer un nouvel essai ajusté.</span></div>';
         }).join("") +
-        '<p style="font-size:12px;opacity:.6">Chute de 5 points ou plus entre deux repères consécutifs, élève par élève et matière par matière.</p>'
+        '<p style="font-size:12px;opacity:.6">Un recul d’au moins 5 points entre deux repères invite à ajuster l’appui ; il ne juge ni l’élève ni l’enseignant.</p>'
       : "";
   }
   renderSousLeFeu(f);
@@ -5472,7 +5612,7 @@ function changerSeuil(v) {
   etat.seuil = s;
   sauverEtat();
   renderBord();
-  toast("Score d'alerte : sous " + s + " % ⚠️");
+  toast("Repère d’appui : sous " + s + " % 🤝");
 }
 // Mode réunion : pour projeter l'écran devant des collègues ou des familles,
 // les noms et prénoms sont remplacés par des initiales (A. N.).
@@ -5490,9 +5630,9 @@ function basculerReunion() {
   toast(etat.reunion ? "Mode réunion : noms masqués 🎬" : "Noms rétablis ✅");
 }
 
-// ---------- Régressions à surveiller ----------
+// ---------- Des progrès à consolider ----------
 function cleRepere(n) {
-  return (n.annee || "") + "|" + String(ORDRE_NIVEAU[n.evaluation] ?? 9).padStart(2, "0");
+  return cleAnnee(n.annee) + "|" + String(ORDRE_NIVEAU[n.evaluation] ?? 9).padStart(2, "0");
 }
 // Chute de 5 points ou plus entre deux repères consécutifs, élève par élève
 // et matière par matière, dans les données du filtre courant. Une seule ligne
@@ -5563,7 +5703,7 @@ function renderChaleurCompetences(f) {
     return niveauAffiche(niv || "?");
   };
   let html = '<h3 style="font-size:15px">Carte de chaleur des compétences</h3>' +
-    '<p style="font-size:12px;opacity:.6;margin:4px 0 0">Moyenne de la cohorte dans le filtre courant, compétence par compétence : vert 60 % et plus · orange sous 60 % · rouge sous le seuil d\'alerte. Les lignes les plus fragiles sont en haut.</p>';
+    '<p style="font-size:12px;opacity:.6;margin:4px 0 0">Moyenne de la cohorte dans le filtre courant, compétence par compétence : vert 60 % et plus · orange sous 60 % · rouge sous le repère d\'appui. Les compétences à consolider sont en haut, pour choisir le prochain petit pas.</p>';
   let nbLignes = 0;
   [["francais", "📖 Français"], ["maths", "➗ Maths"]].forEach(([mat, label]) => {
     const acc = accs[mat];
@@ -5692,7 +5832,7 @@ function renderPositionnementNational(f) {
     'Le taux de maîtrise France/Réunion est celui de la rentrée indiquée : un repère évalué une autre année reste comparable en ordre de grandeur, la DEPP ne publie pas encore les taux 2026 consolidés pour toutes les compétences. Les compétences sans référence publiée ne sont pas listées.</p>';
 }
 
-// ---------- 🔥 Élèves sous le feu + 📈 Trajectoire de cohorte ----------
+// ---------- Appuis personnalisés + trajectoire de cohorte ----------
 // « Sous le feu » : dans le filtre courant du tableau de bord, un élève est
 // signalé si (a) son score moyen est sous le seuil d'alerte aux DEUX derniers
 // repères consécutifs — la difficulté persiste, ce n'est pas un accident —
@@ -5722,12 +5862,12 @@ function renderSousLeFeu(f) {
   });
   if (!feu.length) { c.innerHTML = ""; return; }
   feu.sort((a, b) => a.mD - b.mD);
-  const motif = x => (x.persiste ? "sous " + seuil + " % deux repères de suite (" + fmt(x.mA) + " → " + fmt(x.mD) + " %)" : "") +
+  const motif = x => (x.persiste ? "besoin d’appui persistant sous " + seuil + " % (" + fmt(x.mA) + " → " + fmt(x.mD) + " %)" : "") +
     (x.persiste && x.chute ? " · " : "") +
-    (x.chute ? "chute de " + fmt(x.mA - x.mD) + " pts (" + fmt(x.mA) + " → " + fmt(x.mD) + " %)" : "");
-  c.innerHTML = '<h3 style="font-size:15px">🔥 Élèves sous le feu — à suivre de près</h3>' +
-    '<p style="font-size:12px;opacity:.6;margin:4px 0">Score moyen sous le seuil d\'alerte aux deux derniers repères consécutifs (la difficulté persiste), ou chute de 5 points ou plus entre ces deux repères. 📝 ouvre la fiche accompagnement.</p>' +
-    feu.map(x => '<div class="alerte">🔥 <b>' + escapeHtml(nomAffiche(x.e.nom)) + '</b> (' + escapeHtml(x.classe || "?") +
+    (x.chute ? "recul de " + fmt(x.mA - x.mD) + " pts (" + fmt(x.mA) + " → " + fmt(x.mD) + " %)" : "");
+  c.innerHTML = '<h3 style="font-size:15px">🤝 Des appuis personnalisés pour progresser</h3>' +
+    '<p style="font-size:12px;opacity:.6;margin:4px 0">Ces indicateurs servent à choisir un appui, jamais à étiqueter un élève. 📝 permet de noter les réussites et les prochaines étapes.</p>' +
+    feu.map(x => '<div class="conseil">🤝 <b>' + escapeHtml(nomAffiche(x.e.nom)) + '</b> (' + escapeHtml(x.classe || "?") +
       ') — ' + motif(x) + ' (' + x.anA + " → " + x.anD + ') ' +
       '<button class="mini" style="margin-left:6px" onclick="ouvrirSuivi(' + x.e.id + ')" title="Ouvrir la fiche accompagnement">📝</button></div>').join("");
 }
@@ -5771,7 +5911,7 @@ function renderTrajectoireCohorte() {
   }
   svg += '<line x1="' + g + '" y1="' + y(seuilAlerte()) + '" x2="' + (W - 4) + '" y2="' + y(seuilAlerte()) +
     '" stroke="#ef4444" stroke-width="1.5" stroke-dasharray="5 4"/>' +
-    '<text x="' + (W - 6) + '" y="' + (y(seuilAlerte()) - 4) + '" font-size="9" fill="#ef4444" text-anchor="end">seuil ' + seuilAlerte() + ' %</text>';
+    '<text x="' + (W - 6) + '" y="' + (y(seuilAlerte()) - 4) + '" font-size="9" fill="#ef4444" text-anchor="end">repère ' + seuilAlerte() + ' %</text>';
   const ligne = (vals, coul) => {
     let s = "";
     const actifs = vals.map((v, i) => v === null ? null : i).filter(i => i !== null);
@@ -5792,7 +5932,7 @@ function renderTrajectoireCohorte() {
   });
   svg += '</svg>';
   const maitrise = svgTrajMaitrise(reps, notes);
-  c.innerHTML = '<div style="font-size:12.5px;opacity:.75;margin-bottom:4px">📖 Français <span style="color:#8b5cf6;font-weight:700">▬</span> · ➗ Maths <span style="color:#0ea5e9;font-weight:700">▬</span> · <span style="color:#ef4444">seuil d\'alerte en pointillés</span> · ' + cohorte.length + ' élève(s) dans la cohorte</div>' + svg +
+  c.innerHTML = '<div style="font-size:12.5px;opacity:.75;margin-bottom:4px">📖 Français <span style="color:#8b5cf6;font-weight:700">▬</span> · ➗ Maths <span style="color:#0ea5e9;font-weight:700">▬</span> · <span style="color:#ef4444">repère d’appui en pointillés</span> · ' + cohorte.length + ' élève(s) dans la cohorte</div>' + svg +
     (maitrise
       ? '<div style="margin-top:16px">' + maitrise + '</div>'
       : '<div class="conseil" style="margin-top:14px">📈 Face à la France : la comparaison des taux de maîtrise (cohortes DEPP « Groupe satisfaisant » vs droites France et La Réunion) s\'activerait si vos restitutions apportaient les feuilles Groupes_ — réimportez-les pour la voir apparaître.</div>');
@@ -6083,11 +6223,11 @@ function imprimerSynthese() {
     '</b> score(s) sous ' + seuilAlerte() + ' %</p>' +
     '<p>📖 Français : moyenne ' + fmt(moyenne(valsMat("francais"))) +
     ' % · ➗ Maths : moyenne ' + fmt(moyenne(valsMat("maths"))) + ' %</p>' +
-    (fragiles.length ? '<h2>Compétences les plus fragiles</h2><ol>' +
+    (fragiles.length ? '<h2>Compétences à consolider</h2><ol>' +
       fragiles.map(x => '<li>' + escapeHtml(x.cp) + ' : <b>' + fmt(x.moy) + ' %</b></li>').join("") + '</ol>' : "") +
-    (lignesEleves ? '<h2>Élèves à accompagner en priorité</h2><ul>' + lignesEleves + '</ul>'
-      : "<p>Aucun élève sous le seuil d'alerte 🎉</p>") +
-    (lignesRegs ? '<h2>Régressions à surveiller</h2><ul>' + lignesRegs + '</ul>' : ""));
+    (lignesEleves ? '<h2>Des appuis pour faire progresser</h2><ul>' + lignesEleves + '</ul>'
+      : "<p>Toutes les réussites sont au-dessus du repère d’appui 🌟</p>") +
+    (lignesRegs ? '<h2>Des progrès à consolider</h2><ul>' + lignesRegs + '</ul>' : ""));
 }
 function imprimerDiplomes() {
   const idx = indexerEtat();

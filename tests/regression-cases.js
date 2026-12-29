@@ -375,6 +375,70 @@ test("La saisie en rafale attribue et retire les aides groupées", () => {
   }
 });
 
+test("Les progrès sont calculés par matière et célébrés sans classement", () => {
+  const ancienEtat = etat;
+  const ancienDocument = globalThis.document;
+  const notes = [
+    { idEleve: 1, annee: "2025_2026", evaluation: "ce1", matiere: "francais", score: 50 },
+    { idEleve: 1, annee: "2026-2027", evaluation: "ce2", matiere: "francais", score: 65 },
+    { idEleve: 1, annee: "2025-2026", evaluation: "ce1", matiere: "maths", score: 70 },
+    { idEleve: 1, annee: "2026-2027", evaluation: "ce2", matiere: "maths", score: 71 },
+    { idEleve: 2, annee: "2025-2026", evaluation: "ce1", matiere: "maths", score: 40 },
+    { idEleve: 2, annee: "2026-2027", evaluation: "ce2", matiere: "maths", score: 42 }
+  ];
+  etat = {
+    eleves: [{ id: 1, nom: "Léa", classe: "CE2 A" }, { id: 2, nom: "Malo", classe: "CE2 A" }],
+    notes, national: [], items: [], historique: [], seuil: 50
+  };
+  const conteneur = { innerHTML: "" };
+  globalThis.document = { getElementById(id) { return id === "progres-eleves" ? conteneur : null; } };
+  try {
+    const progres = progresParMatiere(notes.filter(n => n.idEleve === 1));
+    assertTest(progres.length === 2 && progres[0].delta === 15 && progres[1].delta === 1,
+      "Les hausses par matière sont incorrectes");
+    const synthese = syntheseProgresEleves(notes);
+    assertTest(synthese.length === 1 && synthese[0].idEleve === 1 && synthese[0].progres.length === 1,
+      "Les hausses inférieures à 3 points ne devraient pas être célébrées");
+    renderProgresEleves(notes);
+    assertTest(conteneur.innerHTML.includes("Les progrès à célébrer") && conteneur.innerHTML.includes("Léa") && conteneur.innerHTML.includes("+15 pts"),
+      "Le panneau ne met pas assez en avant les progrès");
+    assertTest(conteneur.innerHTML.includes("épreuves diffèrent"), "La limite de comparaison devrait être expliquée");
+  } finally {
+    etat = ancienEtat;
+    globalThis.document = ancienDocument;
+  }
+});
+
+test("L'assistant explique preuves limites actions et compétences", () => {
+  const ancienEtat = etat;
+  const ancienDocument = globalThis.document;
+  const notes = [
+    { idEleve: 1, annee: "2025-2026", evaluation: "ce1", matiere: "maths", score: 40 },
+    { idEleve: 1, annee: "2026-2027", evaluation: "ce2", matiere: "maths", score: 55 }
+  ];
+  etat = { eleves: [], notes, national: [], items: [], historique: [], seuil: 50 };
+  const conteneur = { innerHTML: "" };
+  globalThis.document = { getElementById(id) { return id === "assistant-pedagogique" ? conteneur : null; } };
+  try {
+    const conseils = construireConseilsPedagogiques(notes);
+    assertTest(conseils.length >= 2 && conseils.length <= 3, "Le nombre de conseils devrait rester lisible");
+    conseils.forEach(c => ["preuve", "pourquoi", "action", "competence", "indicateur"].forEach(cle => {
+      assertTest(typeof c[cle] === "string" && c[cle].length > 20, "Conseil incomplet sur le champ " + cle);
+    }));
+    assertTest(conseils.some(c => c.titre.startsWith("🎯")) && conseils.some(c => c.titre.startsWith("👥")),
+      "L'appui pédagogique et le travail collectif devraient être priorisés");
+    renderAssistantPedagogique(notes);
+    ["IA à règles", "Ce que disent les données", "Pourquoi ce conseil", "À essayer en classe",
+      "Compétence enseignant", "Preuve de progrès", "jamais le potentiel"].forEach(texte => {
+      assertTest(conteneur.innerHTML.includes(texte), "Explication absente : " + texte);
+    });
+    assertTest(construireConseilsPedagogiques([]).length === 0, "Aucun conseil ne devrait être inventé sans données");
+  } finally {
+    etat = ancienEtat;
+    globalThis.document = ancienDocument;
+  }
+});
+
 (async () => {
   for (const t of testsAAExecuter) {
     try { await t.fn(); resultatsTests.push({ nom: t.nom, ok: true }); }
