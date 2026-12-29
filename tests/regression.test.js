@@ -16,6 +16,12 @@ async function main() {
       ["APC", "ESS", "EE"].some(aide => menuAides[0].includes('value="' + aide + '"'))) {
     throw new Error("Le menu des aides doit proposer uniquement PAP, PPRE et PPS");
   }
+  ["progres-eleves", "assistant-pedagogique"].forEach(id => {
+    if (!html.includes('id="' + id + '"')) throw new Error("Panneau pédagogique absent : " + id);
+  });
+  if (html.includes("🔥 Élèves sous le feu — à suivre de près</h3>") || html.includes("Régressions à surveiller</h3>")) {
+    throw new Error("Un vocabulaire culpabilisant est encore présent");
+  }
   const script = html.match(/<script>([\s\S]*?)<\/script>/i);
   if (!script) throw new Error("Script principal introuvable");
   const initialisation = script[1].lastIndexOf("\nchargerEtat();");
